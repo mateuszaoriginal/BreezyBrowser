@@ -22,7 +22,7 @@ jobs:
 
       - name: Publish (samodzielny plik .exe, bez instalowania .NET)
         run: >
-          dotnet publish WindBrowser/WindBrowser.csproj
+          dotnet publish WindBrowser.csproj
           -c Release
           -r win-x64
           --self-contained true
@@ -53,7 +53,7 @@ jobs:
           Write-Host "ISCC: $iscc"
           Get-ChildItem (Split-Path $iscc) -Recurse -Filter "*.isl" | Select-Object -ExpandProperty Name | Write-Host
 
-          $script = Join-Path $PWD "installer\WindBrowser.iss"
+          $script = Join-Path $PWD "WindBrowser.iss"
           $out = Join-Path $PWD "dist"
           & $iscc "/O$out" $script
           if ($LASTEXITCODE -ne 0) { throw "ISCC zakonczyl sie kodem $LASTEXITCODE" }
