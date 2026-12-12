@@ -17,7 +17,7 @@
     <AssemblyVersion>1.0.1.0</AssemblyVersion>
     <FileVersion>1.0.1.0</FileVersion>
 
-    <ApplicationIcon>Assets\wind.ico</ApplicationIcon>
+    <ApplicationIcon>wind.ico</ApplicationIcon>
     <ApplicationHighDpiMode>SystemAware</ApplicationHighDpiMode>
   </PropertyGroup>
 
@@ -25,5 +25,4 @@
     <!-- WebView2 = silnik Chromium (Microsoft Edge) osadzony w aplikacji -->
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.*" />
   </ItemGroup>
-
 </Project>
