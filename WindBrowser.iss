@@ -11,9 +11,9 @@ AppPublisher=Wind
 DefaultDirName={autopf}\Wind Browser
 DefaultGroupName=Wind Browser
 DisableProgramGroupPage=yes
-OutputDir=..\dist
+OutputDir=dist
 OutputBaseFilename=WindBrowser-Setup-{#MyAppVersion}
-SetupIconFile=..\WindBrowser\Assets\wind.ico
+SetupIconFile=wind.ico
 UninstallDisplayIcon={app}\{#MyAppExe}
 Compression=lzma2
 SolidCompression=yes
@@ -34,7 +34,7 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"
 
 [Files]
-Source: "..\publish\{#MyAppExe}"; DestDir: "{app}"; Flags: ignoreversion
+Source: "publish\{#MyAppExe}"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
 Name: "{autoprograms}\Wind Browser"; Filename: "{app}\{#MyAppExe}"
