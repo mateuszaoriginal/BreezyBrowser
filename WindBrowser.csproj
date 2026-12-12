@@ -1,5 +1,4 @@
 <Project Sdk="Microsoft.NET.Sdk">
-
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <TargetFramework>net8.0-windows</TargetFramework>
@@ -8,19 +7,16 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <LangVersion>12</LangVersion>
-
-    <AssemblyName>WindBrowser</AssemblyName>
+    <AssemblyName>BreezyBrowser</AssemblyName>
     <RootNamespace>WindBrowser</RootNamespace>
-    <Product>Wind Browser</Product>
-    <Company>Wind</Company>
-    <Version>1.0.1</Version>
-    <AssemblyVersion>1.0.1.0</AssemblyVersion>
-    <FileVersion>1.0.1.0</FileVersion>
-
+    <Product>Breezy Browser</Product>
+    <Company>Breezy</Company>
+    <Version>1.1.0</Version>
+    <AssemblyVersion>1.1.0.0</AssemblyVersion>
+    <FileVersion>1.1.0.0</FileVersion>
     <ApplicationIcon>wind.ico</ApplicationIcon>
     <ApplicationHighDpiMode>SystemAware</ApplicationHighDpiMode>
   </PropertyGroup>
-
   <ItemGroup>
     <!-- WebView2 = silnik Chromium (Microsoft Edge) osadzony w aplikacji -->
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.*" />
