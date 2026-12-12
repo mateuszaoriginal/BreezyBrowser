@@ -42,50 +42,6 @@ internal static class Gfx
         path.AddArc(r.X, r.Y, d, d, 180, 90);
         path.AddArc(r.Right - d, r.Y, d, d, 270, 90);
         path.AddArc(r.Right - d, r.Bottom - d, d, d, 0, 90);
-        path.AddArc(r.X, r.Bottom - d, d, d, 90, 90);using System.Drawing.Drawing2D;
-using System.Drawing.Text;
-using System.Runtime.InteropServices;
-namespace WindBrowser;
-internal enum IconKind
-{
-    None, Back, Forward, Reload, Stop, Home, Star, Shield, Download, Menu, Plus, Lock, Search, Close, Bookmark
-}
-internal static class Gfx
-{
-    public static readonly StringFormat CenterFmt = new()
-    {
-        Alignment = StringAlignment.Center,
-        LineAlignment = StringAlignment.Center,
-        Trimming = StringTrimming.EllipsisCharacter,
-        FormatFlags = StringFormatFlags.NoWrap,
-    };
-    public static readonly StringFormat LeftFmt = new()
-    {
-        Alignment = StringAlignment.Near,
-        LineAlignment = StringAlignment.Center,
-        Trimming = StringTrimming.EllipsisCharacter,
-        FormatFlags = StringFormatFlags.NoWrap,
-    };
-    public static void Smooth(Graphics g)
-    {
-        g.SmoothingMode = SmoothingMode.AntiAlias;
-        g.PixelOffsetMode = PixelOffsetMode.HighQuality;
-        g.InterpolationMode = InterpolationMode.HighQualityBicubic;
-        // GDI+ (a nie GDI) – tylko ono poprawnie rysuje tekst na przezroczystym „szkle”
-        g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
-    }
-    public static GraphicsPath Round(RectangleF r, float radius)
-    {
-        var path = new GraphicsPath();
-        var d = Math.Min(radius * 2f, Math.Min(r.Width, r.Height));
-        if (d <= 0.5f)
-        {
-            path.AddRectangle(r);
-            return path;
-        }
-        path.AddArc(r.X, r.Y, d, d, 180, 90);
-        path.AddArc(r.Right - d, r.Y, d, d, 270, 90);
-        path.AddArc(r.Right - d, r.Bottom - d, d, d, 0, 90);
         path.AddArc(r.X, r.Bottom - d, d, d, 90, 90);
         path.CloseFigure();
         return path;
