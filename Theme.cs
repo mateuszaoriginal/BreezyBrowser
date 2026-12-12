@@ -1,0 +1,139 @@
+namespace WindBrowser;
+
+/// <summary>Motyw kolorystyczny: pasek kart, pasek narzędzi, okna dialogowe i strona startowa.</summary>
+internal sealed class Theme
+{
+    public string Name { get; init; } = "";
+    public bool Dark { get; init; }
+    public bool Glass { get; init; }
+
+    /// <summary>Kolor tła paska (dla motywu Szkło to kolor zapasowy, gdy system nie ma przezroczystości).</summary>
+    public Color ChromeSolid { get; init; }
+
+    public Color TabHover { get; init; }
+    public Color TabActive { get; init; }
+    public Color Text { get; init; }
+    public Color TextDim { get; init; }
+    public Color Pill { get; init; }
+    public Color PillBorder { get; init; }
+    public Color Accent { get; init; }
+    public Color ButtonHover { get; init; }
+    public Color Chip { get; init; }
+    public Color ChipHover { get; init; }
+    public Color Menu { get; init; }
+    public Color MenuHover { get; init; }
+    public Color PageBack { get; init; }
+    public Color Separator { get; init; }
+
+    /// <summary>Zmienne CSS dla strony startowej.</summary>
+    public string Css { get; init; } = "";
+
+    /// <summary>True, gdy przezroczystość Windows 11 jest aktualnie włączona (ustawia MainForm).</summary>
+    public static bool GlassActive { get; set; }
+
+    /// <summary>Czarny kolor na „szkle” oznacza dla Windows pełną przezroczystość.</summary>
+    public Color Chrome => Glass && GlassActive ? Color.Black : ChromeSolid;
+
+    private static Color C(string hex) => ColorTranslator.FromHtml(hex);
+    private static Color A(int alpha, int r, int g, int b) => Color.FromArgb(alpha, r, g, b);
+
+    public static readonly Theme Windy = new()
+    {
+        Name = "Wietrzny",
+        ChromeSolid = C("#CFE6F7"),
+        TabHover = C("#DDEEFA"),
+        TabActive = C("#F6FBFF"),
+        Text = C("#0B2540"),
+        TextDim = C("#4D6A85"),
+        Pill = C("#FFFFFF"),
+        PillBorder = C("#B3D2EA"),
+        Accent = C("#0891D1"),
+        ButtonHover = C("#B9DBF2"),
+        Chip = C("#E2F0FA"),
+        ChipHover = C("#C8E3F6"),
+        Menu = C("#F3F9FE"),
+        MenuHover = C("#D3E8F8"),
+        PageBack = C("#EAF4FC"),
+        Separator = C("#A9C9E2"),
+        Css = "--bg:linear-gradient(160deg,#bfe3fb 0%,#e6f4ff 48%,#ffffff 100%);--text:#0b2540;--dim:#4d6a85;" +
+              "--card:rgba(255,255,255,.62);--cardb:rgba(11,37,64,.10);--accent:#0891d1;" +
+              "--streak:rgba(8,145,209,.50);--input:rgba(255,255,255,.92);--btnfg:#ffffff",
+    };
+
+    public static readonly Theme Light = new()
+    {
+        Name = "Jasny",
+        ChromeSolid = C("#E9ECF1"),
+        TabHover = C("#DDE1E8"),
+        TabActive = C("#FFFFFF"),
+        Text = C("#1F2430"),
+        TextDim = C("#667085"),
+        Pill = C("#FFFFFF"),
+        PillBorder = C("#D0D5DD"),
+        Accent = C("#2563EB"),
+        ButtonHover = C("#D6DBE4"),
+        Chip = C("#DDE1E8"),
+        ChipHover = C("#CDD3DD"),
+        Menu = C("#FFFFFF"),
+        MenuHover = C("#E8ECF3"),
+        PageBack = C("#F4F6F9"),
+        Separator = C("#CBD1DB"),
+        Css = "--bg:linear-gradient(160deg,#f6f8fb 0%,#eaeef5 100%);--text:#1f2430;--dim:#667085;" +
+              "--card:rgba(255,255,255,.85);--cardb:rgba(31,36,48,.10);--accent:#2563eb;" +
+              "--streak:rgba(37,99,235,.28);--input:#ffffff;--btnfg:#ffffff",
+    };
+
+    public static readonly Theme Night = new()
+    {
+        Name = "Ciemny",
+        Dark = true,
+        ChromeSolid = C("#16181D"),
+        TabHover = C("#23262E"),
+        TabActive = C("#2A2E38"),
+        Text = C("#E8EAF0"),
+        TextDim = C("#9AA3B2"),
+        Pill = C("#22252D"),
+        PillBorder = C("#363B47"),
+        Accent = C("#38BDF8"),
+        ButtonHover = C("#2D313B"),
+        Chip = C("#22252D"),
+        ChipHover = C("#313642"),
+        Menu = C("#20232A"),
+        MenuHover = C("#303541"),
+        PageBack = C("#1D2026"),
+        Separator = C("#343945"),
+        Css = "--bg:linear-gradient(160deg,#0e1117 0%,#181c26 60%,#0f1520 100%);--text:#e8eaf0;--dim:#98a2b3;" +
+              "--card:rgba(255,255,255,.06);--cardb:rgba(255,255,255,.10);--accent:#38bdf8;" +
+              "--streak:rgba(56,189,248,.38);--input:rgba(255,255,255,.08);--btnfg:#06202a",
+    };
+
+    public static readonly Theme Glass_ = new()
+    {
+        Name = "Szkło",
+        Dark = true,
+        Glass = true,
+        ChromeSolid = C("#1B2A3B"),
+        TabHover = A(34, 255, 255, 255),
+        TabActive = A(72, 255, 255, 255),
+        Text = C("#F2F6FB"),
+        TextDim = C("#BAC6D6"),
+        Pill = C("#2B3647"),
+        PillBorder = C("#46546A"),
+        Accent = C("#7DD3FC"),
+        ButtonHover = A(46, 255, 255, 255),
+        Chip = A(34, 255, 255, 255),
+        ChipHover = A(70, 255, 255, 255),
+        Menu = C("#202C3C"),
+        MenuHover = C("#33425A"),
+        PageBack = C("#18232F"),
+        Separator = C("#3A4A60"),
+        Css = "--bg:linear-gradient(155deg,#0f2740 0%,#1b3b6f 46%,#0f766e 100%);--text:#f2f6fb;--dim:#bcc8d8;" +
+              "--card:rgba(255,255,255,.12);--cardb:rgba(255,255,255,.24);--accent:#7dd3fc;" +
+              "--streak:rgba(255,255,255,.55);--input:rgba(255,255,255,.14);--btnfg:#06202a",
+    };
+
+    public static readonly Theme[] All = { Windy, Light, Night, Glass_ };
+
+    public static Theme ByName(string? name) =>
+        All.FirstOrDefault(t => t.Name == name) ?? Windy;
+}
