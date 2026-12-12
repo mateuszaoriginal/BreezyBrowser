@@ -36,7 +36,3 @@ Name: "{autoprograms}\Breezy Browser"; Filename: "{app}\{#MyAppExe}"
 Name: "{autodesktop}\Breezy Browser"; Filename: "{app}\{#MyAppExe}"; Tasks: desktopicon
 [Run]
 Filename: "{app}\{#MyAppExe}"; Description: "{cm:LaunchProgram,Breezy Browser}"; Flags: nowait postinstall skipifsilent
-Name: "{autodesktop}\Wind Browser"; Filename: "{app}\{#MyAppExe}"; Tasks: desktopicon
-
-[Run]
-Filename: "{app}\{#MyAppExe}"; Description: "{cm:LaunchProgram,Wind Browser}"; Flags: nowait postinstall skipifsilent
