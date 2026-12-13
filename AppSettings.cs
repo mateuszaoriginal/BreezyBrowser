@@ -1,23 +1,18 @@
+using System.Globalization;
 using System.Text.Json.Serialization;
 
 namespace WindBrowser;
 
-/// <summary>Ustawienia bieżącego profilu (settings.json).</summary>
+/// <summary>
+/// Ustawienia bieżącego profilu: %AppData%\BreezyBrowser\Profiles\&lt;profil&gt;\settings.json.
+/// Stare pliki ustawień z wersji 1.0.x wczytują się bez zmian (brakujące pola dostają wartości domyślne).
+/// </summary>
 internal sealed class AppSettings
 {
-    /// <summary>Specjalna wartość oznaczająca wbudowaną stronę startową Wind.</summary>
+    /// <summary>Wartość wewnętrzna: wbudowana strona startowa (jest zapisana w plikach ustawień – nie zmieniać).</summary>
     public const string StartPageToken = "wind://start";
 
-    public string Theme { get; set; } = "Wietrzny";
-    public string SearchEngine { get; set; } = "Google";
-    public string HomePage { get; set; } = StartPageToken;
-    public bool ShowClock { get; set; } = true;
-    public bool Use24HourClock { get; set; } = true;
-    public bool ShowBookmarksBar { get; set; } = true;
-    public bool BlockAds { get; set; } = true;
-    public string City { get; set; } = "Warszawa";
-    public string TranslateTo { get; set; } = "pl";
-    public string DownloadFolder { get; set; } = "";
+    public const string CustomEngineName = "Własny";
 
     public static readonly Dictionary<string, string> Engines = new()
     {
@@ -27,9 +22,66 @@ internal sealed class AppSettings
         ["Brave"] = "https://search.brave.com/search?q=",
     };
 
+    private static readonly string[] WallpaperIds = { "breezy", "zmierzch", "las", "grafit", "poranek", "photo" };
+
+    // ---- Wygląd ----
+    public string Theme { get; set; } = "Wietrzny";
+
+    /// <summary>Tapeta strony startowej: breezy, zmierzch, las, grafit, poranek albo photo (własne zdjęcie).</summary>
+    public string Wallpaper { get; set; } = "breezy";
+
+    /// <summary>Kolor akcentu w formacie #RRGGBB; puste = kolor motywu.</summary>
+    public string AccentColor { get; set; } = "";
+
+    /// <summary>Zaokrąglenie rogów: small, medium albo full (pigułki).</summary>
+    public string CornerRadius { get; set; } = "full";
+
+    // ---- Start ----
+    public bool ShowSearchOnStart { get; set; } = true;
+    public string HomePage { get; set; } = StartPageToken;
+    public string City { get; set; } = "Warszawa";
+    public bool Use24HourClock { get; set; } = true;
+
+    /// <summary>Nieużywane od 1.1.0 (zegar zniknął z paska). Zostaje, żeby stare pliki ustawień wczytywały się bez zmian.</summary>
+    public bool ShowClock { get; set; } = true;
+
+    // ---- Wyszukiwanie ----
+    public string SearchEngine { get; set; } = "Google";
+
+    /// <summary>Własny adres wyszukiwarki; musi zawierać {query}, np. https://example.com/search?q={query}.</summary>
+    public string CustomSearchUrl { get; set; } = "";
+
+    // ---- Karty i pasek ----
+    public bool ShowBookmarksBar { get; set; } = true;
+
+    /// <summary>Gdzie jest przycisk profilu na pasku: right (domyślnie) albo left.</summary>
+    public string ProfileButtonSide { get; set; } = "right";
+
+    // ---- Ogólne ----
+    public bool BlockAds { get; set; } = true;
+    public string TranslateTo { get; set; } = "pl";
+    public string DownloadFolder { get; set; } = "";
+
+    public static bool IsValidCustomUrl(string? url) =>
+        !string.IsNullOrWhiteSpace(url) && url.Contains("{query}") &&
+        (url.StartsWith("https://", StringComparison.OrdinalIgnoreCase) ||
+         url.StartsWith("http://", StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>Adres wyszukiwania dla wpisanego tekstu (wybrana wyszukiwarka albo własny adres z {query}).</summary>
+    public string BuildSearchUrl(string query)
+    {
+        var escaped = Uri.EscapeDataString(query);
+        if (SearchEngine == CustomEngineName && IsValidCustomUrl(CustomSearchUrl))
+            return CustomSearchUrl.Replace("{query}", escaped);
+
+        var baseUrl = Engines.TryGetValue(SearchEngine, out var url) ? url : Engines["Google"];
+        return baseUrl + escaped;
+    }
+
+    /// <summary>Tekst podpowiedzi w polu wyszukiwania strony startowej.</summary>
     [JsonIgnore]
-    public string SearchUrlBase =>
-        Engines.TryGetValue(SearchEngine, out var url) ? url : Engines["Google"];
+    public string SearchPlaceholder =>
+        SearchEngine == CustomEngineName ? "Szukaj lub wpisz adres" : $"Szukaj w {(Engines.ContainsKey(SearchEngine) ? SearchEngine : "Google")} lub wpisz adres";
 
     [JsonIgnore]
     public string EffectiveDownloadFolder =>
@@ -37,9 +89,38 @@ internal sealed class AppSettings
             ? DownloadFolder
             : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads");
 
+    public static bool TryParseHex(string? text, out Color color)
+    {
+        color = default;
+        if (string.IsNullOrWhiteSpace(text)) return false;
+        var t = text.Trim();
+        if (t.Length != 7 || t[0] != '#') return false;
+        if (!int.TryParse(t.AsSpan(1), NumberStyles.HexNumber, CultureInfo.InvariantCulture, out var rgb)) return false;
+        color = Color.FromArgb(255, (rgb >> 16) & 255, (rgb >> 8) & 255, rgb & 255);
+        return true;
+    }
+
+    public static string ToHex(Color c) => $"#{c.R:X2}{c.G:X2}{c.B:X2}";
+
     private static string FilePath => Path.Combine(Profiles.Dir, "settings.json");
 
-    public static AppSettings Load() => Json.Read<AppSettings>(FilePath);
+    public static AppSettings Load()
+    {
+        var settings = Json.Read<AppSettings>(FilePath);
+        settings.Normalize();
+        return settings;
+    }
+
+    /// <summary>Ręcznie zmieniony lub uszkodzony plik nie może psuć programu – złe wartości wracają do domyślnych.</summary>
+    private void Normalize()
+    {
+        if (!WallpaperIds.Contains(Wallpaper)) Wallpaper = "breezy";
+        if (CornerRadius != "small" && CornerRadius != "medium" && CornerRadius != "full") CornerRadius = "full";
+        if (ProfileButtonSide != "left" && ProfileButtonSide != "right") ProfileButtonSide = "right";
+        if (AccentColor.Length > 0 && !TryParseHex(AccentColor, out _)) AccentColor = "";
+        if (SearchEngine != CustomEngineName && !Engines.ContainsKey(SearchEngine)) SearchEngine = "Google";
+        if (string.IsNullOrWhiteSpace(HomePage)) HomePage = StartPageToken;
+    }
 
     public void Save() => Json.Write(FilePath, this);
 }

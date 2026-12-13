@@ -1,6 +1,5 @@
 using System.Diagnostics;
 using System.Runtime.InteropServices;
-using System.Text.RegularExpressions;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
 
@@ -25,9 +24,6 @@ internal sealed class BrowserTab
 
 internal sealed class MainForm : Form
 {
-    public const string AppName = "Wind Browser";
-    public const string Version = "1.0.1";
-
     // Skróty działają także wtedy, gdy fokus jest wewnątrz strony.
     private const string KeyScript = @"(function(){
 window.addEventListener('keydown',function(e){
@@ -42,11 +38,6 @@ window.addEventListener('keydown',function(e){
   }catch(x){}
 },true);
 })();";
-
-    private static readonly Regex SchemeRx = new(@"^(https?|file|ftp|about|view-source|edge|chrome):", RegexOptions.IgnoreCase | RegexOptions.Compiled);
-    private static readonly Regex DomainRx = new(@"^([\p{L}\p{N}-]+\.)+\p{L}{2,}$", RegexOptions.Compiled);
-    private static readonly Regex Ipv4Rx = new(@"^\d{1,3}(\.\d{1,3}){3}$", RegexOptions.Compiled);
-    private static readonly Regex PortRx = new(@":\d+$", RegexOptions.Compiled);
 
     private readonly AppSettings _settings = AppSettings.Load();
     private readonly BookmarkStore _bookmarks = new();
@@ -81,10 +72,11 @@ window.addEventListener('keydown',function(e){
 
     public MainForm()
     {
-        _theme = Theme.ByName(_settings.Theme);
+        Gfx.Roundness = Gfx.RoundnessFor(_settings.CornerRadius);
+        _theme = ResolveTheme();
         _downloads = new DownloadManager(() => _settings.EffectiveDownloadFolder);
 
-        Text = AppName;
+        Text = AppInfo.Name;
         AutoScaleDimensions = new SizeF(96F, 96F);
         AutoScaleMode = AutoScaleMode.Dpi;
         Font = new Font("Segoe UI", 9.5f);
@@ -100,9 +92,9 @@ window.addEventListener('keydown',function(e){
         Controls.Add(_tabStrip);
 
         _toolbar.Address.Box.Font = new Font("Segoe UI", 10.5f);
-        _toolbar.Clock.Font = Font;
         _bookmarkBar.Bind(_bookmarks);
         _bookmarkBar.Visible = _settings.ShowBookmarksBar;
+        _toolbar.ProfileOnLeft = _settings.ProfileButtonSide == "left";
 
         WireTabStrip();
         WireToolbar();
@@ -116,6 +108,29 @@ window.addEventListener('keydown',function(e){
     }
 
     private BrowserTab? Current => _current;
+
+    /// <summary>Motyw z ustawień; jeśli wybrano własny kolor akcentu, nakłada go na motyw.</summary>
+    private Theme ResolveTheme()
+    {
+        var theme = Theme.ByName(_settings.Theme);
+        return AppSettings.TryParseHex(_settings.AccentColor, out var accent) ? theme.WithAccent(accent) : theme;
+    }
+
+    /// <summary>Nieaktywne karty dostają niski priorytet pamięci (WebView2 może wtedy zwolnić zasoby).</summary>
+    private static void SetMemoryLevel(BrowserTab tab, bool active)
+    {
+        try
+        {
+            if (tab.Core == null) return;
+            tab.Core.MemoryUsageTargetLevel = active
+                ? CoreWebView2MemoryUsageTargetLevel.Normal
+                : CoreWebView2MemoryUsageTargetLevel.Low;
+        }
+        catch
+        {
+            // starszy runtime bez tej funkcji – pomijamy
+        }
+    }
 
     // ======================================================================
     //  Start, motyw, zamykanie
@@ -131,8 +146,6 @@ window.addEventListener('keydown',function(e){
     {
         base.OnLoad(e);
         ApplyTheme(_theme);
-        ApplyClockSettings();
-        UpdateClock();
         UpdateDownloadsBadge();
         _timer.Start();
         AddTab(null, false);
@@ -170,14 +183,6 @@ window.addEventListener('keydown',function(e){
         if (!IsHandleCreated) return;
         var top = _fullscreen ? 0 : _tabStrip.Height + _toolbar.Height + (_bookmarkBar.Visible ? _bookmarkBar.Height : 0);
         Dwm.ApplyMain(this, _theme, top);
-    }
-
-    private void ApplyClockSettings()
-    {
-        _toolbar.Clock.Visible = _settings.ShowClock;
-        _toolbar.ClockWidthDip = _settings.Use24HourClock ? 64 : 92;
-        _toolbar.PerformLayout();
-        UpdateClock();
     }
 
     // ======================================================================
@@ -234,6 +239,7 @@ window.addEventListener('keydown',function(e){
         _tips.SetToolTip(t.Menu, "Menu");
         _tips.SetToolTip(t.Profile, "Profil: " + Profiles.Current);
         _tips.SetToolTip(t.Address.Star, "Dodaj do zakładek (Ctrl+D)");
+        _tips.SetToolTip(t.Address.SearchButton, "Szukaj");
     }
 
     private void WireBookmarkBar()
@@ -300,9 +306,14 @@ window.addEventListener('keydown',function(e){
         if (index < 0 || index >= _tabs.Count) return;
         var next = _tabs[index];
 
-        if (_current != null && _current != next) _current.View.Visible = false;
+        if (_current != null && _current != next)
+        {
+            _current.View.Visible = false;
+            SetMemoryLevel(_current, false);
+        }
         _current = next;
         next.View.Visible = true;
+        SetMemoryLevel(next, true);
         _tabStrip.SelectedIndex = index;
         UpdateUi();
 
@@ -403,7 +414,7 @@ window.addEventListener('keydown',function(e){
             if (!tab.Closed)
             {
                 MessageBox.Show(this, "Nie udało się uruchomić silnika przeglądarki:\n" + ex.Message,
-                    AppName, MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    AppInfo.Name, MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
             return false;
         }
@@ -418,6 +429,7 @@ window.addEventListener('keydown',function(e){
         }
 
         tab.Ready = true;
+        SetMemoryLevel(tab, tab == _current);
         if (tab == _current && tab.IsStart) FocusAddress();
         return true;
     }
@@ -428,9 +440,9 @@ window.addEventListener('keydown',function(e){
         _runtimeWarningShown = true;
 
         var answer = MessageBox.Show(this,
-            "Do działania Wind Browser potrzebny jest składnik Microsoft Edge WebView2 Runtime.\n\n" +
+            "Do działania Breezy Browser potrzebny jest składnik Microsoft Edge WebView2 Runtime.\n\n" +
             "Czy otworzyć stronę pobierania?",
-            AppName, MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
+            AppInfo.Name, MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
         if (answer == DialogResult.Yes)
         {
             try
@@ -457,6 +469,18 @@ window.addEventListener('keydown',function(e){
         s.IsBuiltInErrorPageEnabled = true;
         s.IsPasswordAutosaveEnabled = true;   // wbudowany menedżer haseł Chromium
         s.IsGeneralAutofillEnabled = true;    // autouzupełnianie formularzy
+
+        // własne zdjęcie tapety: tylko folder Wallpaper jest widoczny dla strony startowej
+        try
+        {
+            Directory.CreateDirectory(Profiles.WallpaperDir);
+            core.SetVirtualHostNameToFolderMapping(StartPage.WallpaperHost, Profiles.WallpaperDir,
+                CoreWebView2HostResourceAccessKind.DenyCors);
+        }
+        catch
+        {
+            // bez tego tylko własne zdjęcie się nie pokaże
+        }
 
         core.NavigationStarting += (_, e) =>
         {
@@ -627,21 +651,8 @@ window.addEventListener('keydown',function(e){
         (url.StartsWith("http://", StringComparison.OrdinalIgnoreCase) ||
          url.StartsWith("https://", StringComparison.OrdinalIgnoreCase));
 
-    private string ResolveInput(string raw)
-    {
-        var text = raw.Trim();
-        if (SchemeRx.IsMatch(text)) return text;
-        if (LooksLikeAddress(text)) return "https://" + text;
-        return _settings.SearchUrlBase + Uri.EscapeDataString(text);
-    }
-
-    private static bool LooksLikeAddress(string text)
-    {
-        if (text.Contains(' ')) return false;
-        var host = PortRx.Replace(text.Split('/', '?', '#')[0], "");
-        if (host.Equals("localhost", StringComparison.OrdinalIgnoreCase)) return true;
-        return Ipv4Rx.IsMatch(host) || DomainRx.IsMatch(host);
-    }
+    // Adres czy wyszukiwanie – decyduje SearchService (ten sam kod dla paska adresu i strony startowej).
+    private string ResolveInput(string raw) => SearchService.Resolve(raw, _settings);
 
     private void NavigateTo(string input, BrowserTab? tab = null)
     {
@@ -665,7 +676,7 @@ window.addEventListener('keydown',function(e){
         }
         catch (ArgumentException)
         {
-            core.Navigate(_settings.SearchUrlBase + Uri.EscapeDataString(url));
+            core.Navigate(_settings.BuildSearchUrl(url));
         }
     }
 
@@ -674,7 +685,7 @@ window.addEventListener('keydown',function(e){
         if (tab.Core == null) return;
         tab.IsStart = true;
         tab.Title = "";
-        tab.Core.NavigateToString(StartPage.Build(_settings, _theme, _bookmarks));
+        tab.Core.NavigateToString(StartPage.Build(_settings, _bookmarks));
         UpdateTabItem(tab);
     }
 
@@ -698,7 +709,7 @@ window.addEventListener('keydown',function(e){
         var tab = Current;
         if (tab == null || !IsWeb(tab.Url))
         {
-            MessageBox.Show(this, "Tłumaczenie działa na stronach internetowych (http/https).", AppName,
+            MessageBox.Show(this, "Tłumaczenie działa na stronach internetowych (http/https).", AppInfo.Name,
                 MessageBoxButtons.OK, MessageBoxIcon.Information);
             return;
         }
@@ -755,7 +766,10 @@ window.addEventListener('keydown',function(e){
             box.Text = string.IsNullOrEmpty(url) || url == "about:blank" ||
                        url.StartsWith("data:", StringComparison.OrdinalIgnoreCase) ? "" : url;
         }
-        _toolbar.Address.Secure = tab.Url.StartsWith("https://", StringComparison.OrdinalIgnoreCase);
+        _toolbar.Address.Mode =
+            tab.Url.StartsWith("https://", StringComparison.OrdinalIgnoreCase) ? AddressMode.Secure :
+            tab.Url.StartsWith("http://", StringComparison.OrdinalIgnoreCase) ? AddressMode.Insecure :
+            AddressMode.Search;
     }
 
     private void UpdateStar()
@@ -801,26 +815,15 @@ window.addEventListener('keydown',function(e){
     private void UpdateTitle()
     {
         var title = Current?.Title;
-        Text = string.IsNullOrWhiteSpace(title) ? AppName : $"{title} – {AppName}";
-    }
-
-    private void UpdateClock()
-    {
-        var now = DateTime.Now;
-        _toolbar.Clock.Value = now.ToString(_settings.Use24HourClock ? "HH:mm" : "h:mm tt");
+        Text = string.IsNullOrWhiteSpace(title) ? AppInfo.Name : $"{title} – {AppInfo.Name}";
     }
 
     private void OnSecondTick()
     {
-        UpdateClock();
         UpdateShield();
 
         _tickCount++;
         if (_tickCount % 10 == 0) _history.Flush();
-        if (_tickCount % 60 == 0)
-            _tips.SetToolTip(_toolbar.Clock, DateTime.Now.ToString("dddd, d MMMM yyyy"));
-        if (_tickCount == 1)
-            _tips.SetToolTip(_toolbar.Clock, DateTime.Now.ToString("dddd, d MMMM yyyy"));
     }
 
     // ======================================================================
@@ -928,11 +931,12 @@ window.addEventListener('keydown',function(e){
     {
         var menu = NewMenu();
         menu.Items.Add(MenuEntry("Nowa karta", () => AddTab(null, false), "Ctrl+T"));
-        menu.Items.Add(MenuEntry("Zamknięta karta – otwórz ponownie", ReopenClosed, "Ctrl+Shift+T"));
+        menu.Items.Add(MenuEntry("Otwórz ponownie zamkniętą kartę", ReopenClosed, "Ctrl+Shift+T"));
         menu.Items.Add(new ToolStripSeparator());
+        menu.Items.Add(MenuEntry("Dodaj stronę do zakładek", ToggleBookmark, "Ctrl+D"));
+        menu.Items.Add(MenuEntry((_settings.ShowBookmarksBar ? "✓  " : "     ") + "Pasek zakładek", ToggleBookmarksBar));
         menu.Items.Add(MenuEntry("Historia", ShowHistory, "Ctrl+H"));
         menu.Items.Add(MenuEntry("Pobrane", () => ShowDownloads(false), "Ctrl+J"));
-        menu.Items.Add(MenuEntry((_settings.ShowBookmarksBar ? "✓  " : "     ") + "Pasek zakładek", ToggleBookmarksBar));
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add(MenuEntry("Przetłumacz stronę", TranslatePage));
         menu.Items.Add(MenuEntry("Otwórz plik (PDF, HTML)…", OpenFile, "Ctrl+O"));
@@ -944,14 +948,14 @@ window.addEventListener('keydown',function(e){
         foreach (var theme in Theme.All)
         {
             var t = theme;
-            themes.DropDownItems.Add(MenuEntry((t == _theme ? "✓  " : "     ") + t.Name, () => SetTheme(t)));
+            themes.DropDownItems.Add(MenuEntry((t.Name == _theme.Name ? "✓  " : "     ") + t.Name, () => SetTheme(t)));
         }
         menu.Items.Add(themes);
 
         menu.Items.Add(MenuEntry("Pełny ekran", () => SetFullscreen(!_fullscreen), "F11"));
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add(MenuEntry("Ustawienia", OpenSettings, "Ctrl+,"));
-        menu.Items.Add(MenuEntry("O programie Wind Browser", ShowAbout));
+        menu.Items.Add(MenuEntry("O programie " + AppInfo.Name, ShowAbout));
 
         menu.Show(_toolbar.Menu, new Point(_toolbar.Menu.Width, _toolbar.Menu.Height), ToolStripDropDownDirection.BelowLeft);
     }
@@ -991,14 +995,14 @@ window.addEventListener('keydown',function(e){
     {
         _settings.Theme = theme.Name;
         _settings.Save();
-        ApplyTheme(theme);
+        ApplyTheme(ResolveTheme());
         RefreshStartPages();
     }
 
     private void ShowAbout()
     {
         MessageBox.Show(this,
-            $"{AppName} {Version}\n\nProfil: {Profiles.Current}\nSilnik: Chromium (Microsoft Edge WebView2)\n\n" +
+            $"{AppInfo.Name} {AppInfo.Version}\n\nProfil: {Profiles.Current}\nSilnik: Chromium (Microsoft Edge WebView2)\n\n" +
             "Blokada reklam używa podstawowej listy domen reklamowych i trackerów.",
             "O programie", MessageBoxButtons.OK, MessageBoxIcon.Information);
     }
@@ -1010,14 +1014,17 @@ window.addEventListener('keydown',function(e){
 
         _settings.Save();
 
-        var theme = Theme.ByName(_settings.Theme);
-        if (theme != _theme) ApplyTheme(theme);
+        Gfx.Roundness = Gfx.RoundnessFor(_settings.CornerRadius);
+        ApplyTheme(ResolveTheme());
 
         _bookmarkBar.Visible = _settings.ShowBookmarksBar;
-        ApplyClockSettings();
+        _toolbar.ProfileOnLeft = _settings.ProfileButtonSide == "left";
         UpdateBackdrop();
         UpdateShield();
         RefreshStartPages();
+        _tabStrip.Invalidate();
+        _toolbar.Invalidate(true);
+        _bookmarkBar.Invalidate();
     }
 
     // ======================================================================

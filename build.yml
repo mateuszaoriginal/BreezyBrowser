@@ -1,0 +1,78 @@
+name: Build Breezy Browser
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Publish (samodzielny plik .exe, bez instalowania .NET)
+        run: >
+          dotnet publish WindBrowser.csproj
+          -c Release
+          -r win-x64
+          --self-contained true
+          -p:PublishSingleFile=true
+          -p:IncludeNativeLibrariesForSelfExtract=true
+          -o publish
+
+      - name: Wersja przenośna (ZIP)
+        shell: pwsh
+        run: Compress-Archive -Path publish\BreezyBrowser.exe -DestinationPath BreezyBrowser-1.1.0-portable-win-x64.zip
+
+      - name: Instalator (Inno Setup)
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "publish\BreezyBrowser.exe")) { throw "Brak publish\BreezyBrowser.exe - krok publish nie utworzyl pliku" }
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+
+          $candidates = @(
+            (Join-Path ${env:ProgramFiles(x86)} "Inno Setup 6\ISCC.exe"),
+            (Join-Path ${env:ProgramFiles} "Inno Setup 6\ISCC.exe")
+          )
+          $iscc = $candidates | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (-not $iscc) {
+            choco install innosetup --no-progress -y
+            $iscc = $candidates | Where-Object { Test-Path $_ } | Select-Object -First 1
+          }
+          if (-not $iscc) { throw "Nie znaleziono ISCC.exe" }
+          Write-Host "ISCC: $iscc"
+          Get-ChildItem (Split-Path $iscc) -Recurse -Filter "*.isl" | Select-Object -ExpandProperty Name | Write-Host
+
+          $script = Join-Path $PWD "WindBrowser.iss"
+          $out = Join-Path $PWD "dist"
+          & $iscc "/O$out" $script
+          if ($LASTEXITCODE -ne 0) { throw "ISCC zakonczyl sie kodem $LASTEXITCODE" }
+          Get-ChildItem dist
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BreezyBrowser-Setup
+          path: dist/BreezyBrowser-Setup-1.1.0.exe
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BreezyBrowser-Portable
+          path: BreezyBrowser-1.1.0-portable-win-x64.zip
+
+      - name: Wydanie na GitHubie (po wypchnięciu tagu v*)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/BreezyBrowser-Setup-1.1.0.exe
+            BreezyBrowser-1.1.0-portable-win-x64.zip

@@ -21,4 +21,8 @@
     <!-- WebView2 = silnik Chromium (Microsoft Edge) osadzony w aplikacji -->
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.*" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- Strona startowa: osobny plik start.html, wkompilowany w program (działa też w pojedynczym pliku .exe) -->
+    <EmbeddedResource Include="start.html" LogicalName="start.html" />
+  </ItemGroup>
 </Project>

@@ -3,19 +3,63 @@ using System.Text.Json;
 
 namespace WindBrowser;
 
-/// <summary>Profile użytkownika: %AppData%\WindBrowser\Profiles\&lt;nazwa&gt;\</summary>
+/// <summary>Profile użytkownika: %AppData%\BreezyBrowser\Profiles\&lt;nazwa&gt;\</summary>
 internal static class Profiles
 {
     public const string DefaultName = "Domyślny";
 
+    /// <summary>Nazwa folderu danych z wersji 1.0.x (program nazywał się wtedy Wind Browser).</summary>
+    private const string LegacyFolderName = "WindBrowser";
+
     public static string Current { get; private set; } = DefaultName;
 
-    public static string Root => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "WindBrowser");
+    private static string AppData => Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
+
+    public static string Root => Path.Combine(AppData, "BreezyBrowser");
 
     public static string ProfilesRoot => Path.Combine(Root, "Profiles");
     public static string Dir => Path.Combine(ProfilesRoot, Current);
     public static string WebViewDir => Path.Combine(Dir, "WebView2");
+
+    /// <summary>Folder z własną tapetą strony startowej (kopia wybranego zdjęcia).</summary>
+    public static string WallpaperDir => Path.Combine(Dir, "Wallpaper");
+
+    /// <summary>
+    /// Przy pierwszym uruchomieniu nowej wersji kopiuje dane (zakładki, historia, ustawienia, hasła, ciasteczka)
+    /// ze starego folderu WindBrowser do BreezyBrowser. Stary folder zostaje nietknięty jako kopia zapasowa.
+    /// Kopia robi się tylko raz: gdy folder BreezyBrowser już istnieje, nic się nie dzieje.
+    /// </summary>
+    public static void MigrateLegacyData()
+    {
+        try
+        {
+            var legacy = Path.Combine(AppData, LegacyFolderName);
+            if (!Directory.Exists(legacy) || Directory.Exists(Root)) return;
+            CopyDirectory(legacy, Root);
+        }
+        catch
+        {
+            // jeśli kopiowanie się nie uda, program zaczyna z czystym profilem – stare dane nie giną
+        }
+    }
+
+    private static void CopyDirectory(string source, string target)
+    {
+        Directory.CreateDirectory(target);
+        foreach (var file in Directory.GetFiles(source))
+        {
+            try
+            {
+                File.Copy(file, Path.Combine(target, Path.GetFileName(file)), false);
+            }
+            catch
+            {
+                // pliki zablokowane przez inny proces pomijamy
+            }
+        }
+        foreach (var dir in Directory.GetDirectories(source))
+            CopyDirectory(dir, Path.Combine(target, Path.GetFileName(dir)));
+    }
 
     public static void Use(string name)
     {

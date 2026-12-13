@@ -5,6 +5,9 @@ internal static class Program
     [STAThread]
     private static void Main(string[] args)
     {
+        // Dane ze starej wersji (Wind Browser) kopiowane jednorazowo do folderu Breezy Browser.
+        Profiles.MigrateLegacyData();
+
         // Każdy profil to osobny katalog z ustawieniami, historią, zakładkami i ciasteczkami.
         var profile = Profiles.DefaultName;
         foreach (var arg in args)

@@ -22,7 +22,7 @@ internal sealed class HistoryForm : Form
         _store = store;
         _open = open;
 
-        Text = "Historia – " + MainForm.AppName;
+        Text = "Historia – " + AppInfo.Name;
         AutoScaleDimensions = new SizeF(96F, 96F);
         AutoScaleMode = AutoScaleMode.Dpi;
         Font = new Font("Segoe UI", 9.5f);
@@ -165,7 +165,7 @@ internal sealed class DownloadsForm : Form
     {
         _manager = manager;
 
-        Text = "Pobrane – " + MainForm.AppName;
+        Text = "Pobrane – " + AppInfo.Name;
         AutoScaleDimensions = new SizeF(96F, 96F);
         AutoScaleMode = AutoScaleMode.Dpi;
         Font = new Font("Segoe UI", 9.5f);
@@ -256,7 +256,7 @@ internal sealed class DownloadsForm : Form
         }
         catch (Exception ex)
         {
-            MessageBox.Show(this, "Nie udało się otworzyć pliku: " + ex.Message, MainForm.AppName,
+            MessageBox.Show(this, "Nie udało się otworzyć pliku: " + ex.Message, AppInfo.Name,
                 MessageBoxButtons.OK, MessageBoxIcon.Warning);
         }
     }

@@ -4,10 +4,32 @@ using System.Runtime.InteropServices;
 namespace WindBrowser;
 internal enum IconKind
 {
-    None, Back, Forward, Reload, Stop, Home, Star, Shield, Download, Menu, Plus, Lock, Search, Close, Bookmark
+    None, Back, Forward, Reload, Stop, Home, Star, Shield, Download, Menu, Plus, Lock, Search, Close, Bookmark, Warning
 }
+/// <summary>Czcionki używane przy rysowaniu pasków – tworzone raz, nie przy każdym odświeżeniu.</summary>
+internal static class UiFonts
+{
+    public static readonly Font Letter = new("Segoe UI", 9.5f, FontStyle.Bold);
+    public static readonly Font Badge = new("Segoe UI", 7f, FontStyle.Bold);
+    public static readonly Font Bookmark = new("Segoe UI", 9f);
+    public static readonly Font BookmarkInitial = new("Segoe UI", 7.5f, FontStyle.Bold);
+}
+
 internal static class Gfx
 {
+    /// <summary>Zaokrąglenie rogów całego interfejsu: 1 = pigułki (domyślnie), mniej = bardziej kanciaste.</summary>
+    public static float Roundness { get; set; } = 1f;
+
+    public static float RoundnessFor(string? setting) => setting switch
+    {
+        "small" => 0.3f,
+        "medium" => 0.62f,
+        _ => 1f,
+    };
+
+    /// <summary>Promień rogu po uwzględnieniu ustawienia zaokrąglenia.</summary>
+    public static float Rad(float radius) => radius * Roundness;
+
     public static readonly StringFormat CenterFmt = new()
     {
         Alignment = StringAlignment.Center,
@@ -132,6 +154,15 @@ internal static class Icons
                 };
                 if (filled) g.FillPolygon(brush, pts);
                 g.DrawPolygon(pen, pts);
+                break;
+            }
+            case IconKind.Warning:
+            {
+                var tri = new[] { P(0f, -7.5f), P(8f, 6.5f), P(-8f, 6.5f) };
+                g.DrawPolygon(pen, tri);
+                g.DrawLine(pen, P(0f, -2f), P(0f, 2f));
+                var dot = P(0f, 4.6f);
+                g.FillEllipse(brush, dot.X - 0.9f * u, dot.Y - 0.9f * u, 1.8f * u, 1.8f * u);
                 break;
             }
             case IconKind.Shield:

@@ -64,7 +64,7 @@ internal sealed class RoundButton : ChromeControl
             Invalidate();
         }
     }
-    public bool Accent { get => _accent; set { _accent = value; Invalidate(); } }
+    public bool Accent { get => _accent; set { if (_accent == value) return; _accent = value; Invalidate(); } }
     public string Badge { get => _badge; set { if (_badge != value) { _badge = value; Invalidate(); } } }
     public string Letter { get => _letter; set { _letter = value; Invalidate(); } }
     /// <summary>Nieużywane – kółko profilu ma teraz kolor akcentu motywu.</summary>
@@ -136,9 +136,8 @@ internal sealed class RoundButton : ChromeControl
             var circle = new RectangleF((Width - d) / 2f, (Height - d) / 2f, d, d);
             using var fill = new SolidBrush(Theme.Accent);
             g.FillEllipse(fill, circle);
-            using var f = new Font(Font.FontFamily, 9.5f, FontStyle.Bold);
             using var tb = new SolidBrush(OnAccent(Theme.Accent));
-            g.DrawString(_letter, f, tb, circle, Gfx.CenterFmt);
+            g.DrawString(_letter, UiFonts.Letter, tb, circle, Gfx.CenterFmt);
         }
         else
         {
@@ -149,7 +148,7 @@ internal sealed class RoundButton : ChromeControl
         }
         if (_badge.Length > 0)
         {
-            using var f = new Font(Font.FontFamily, 7f, FontStyle.Bold);
+            var f = UiFonts.Badge;
             var size = g.MeasureString(_badge, f);
             var bw = Math.Max(size.Width + 4f * Sc, 14f * Sc);
             var bh = 13f * Sc;
@@ -162,42 +161,32 @@ internal sealed class RoundButton : ChromeControl
         }
     }
 }
-/// <summary>Zegar na pasku narzędzi.</summary>
-internal sealed class ClockLabel : ChromeControl
-{
-    private string _text = "";
-    public string Value
-    {
-        get => _text;
-        set
-        {
-            if (_text == value) return;
-            _text = value;
-            Invalidate();
-        }
-    }
-    protected override void OnPaint(PaintEventArgs e)
-    {
-        var g = e.Graphics;
-        Begin(g);
-        using var f = new Font(Font.FontFamily, 10.5f, FontStyle.Bold);
-        using var b = new SolidBrush(Theme.Text);
-        g.DrawString(_text, f, b, new RectangleF(0, 0, Width, Height), Gfx.CenterFmt);
-    }
-}
-/// <summary>Pasek adresu w stylu szkła: pigułka z ikoną, polem tekstowym i wstążką zakładki.</summary>
+/// <summary>Co pokazuje ikona po lewej w pasku adresu.</summary>
+internal enum AddressMode { Search, Secure, Insecure }
+
+/// <summary>
+/// Pasek adresu w stylu szkła: ikona bezpieczeństwa po lewej, pole tekstowe, przycisk wyszukiwania
+/// i ikona zakładki po prawej. Układ jest stały, więc adres zawsze jest w tym samym miejscu.
+/// </summary>
 internal sealed class AddressBar : ChromeControl
 {
-    private bool _secure;
+    private AddressMode _mode = AddressMode.Search;
+
     public TextBox Box { get; } = new() { BorderStyle = BorderStyle.None };
     public RoundButton Star { get; } = new() { Icon = IconKind.Bookmark, OnPill = true };
+    public RoundButton SearchButton { get; } = new() { Icon = IconKind.Search, OnPill = true };
+
     public event Action<string>? Submitted;
     public event Action? EscapePressed;
+
     public AddressBar()
     {
         Controls.Add(Box);
         Controls.Add(Star);
+        Controls.Add(SearchButton);
+
         Box.PlaceholderText = "Wpisz adres lub wyszukaj w internecie";
+        SearchButton.Click += (_, _) => Submitted?.Invoke(Box.Text);
         Box.GotFocus += (_, _) =>
         {
             Invalidate();
@@ -218,47 +207,58 @@ internal sealed class AddressBar : ChromeControl
             }
         };
     }
-    public bool Secure
+
+    public AddressMode Mode
     {
-        get => _secure;
+        get => _mode;
         set
         {
-            if (_secure == value) return;
-            _secure = value;
+            if (_mode == value) return;
+            _mode = value;
             Invalidate();
         }
     }
+
     protected override void OnThemeChanged()
     {
         Box.BackColor = Theme.Pill;
         Box.ForeColor = Theme.Text;
         Star.Theme = Theme;
+        SearchButton.Theme = Theme;
     }
+
     protected override void OnLayout(LayoutEventArgs levent)
     {
         base.OnLayout(levent);
         var sc = Sc;
-        var starSize = Math.Max(10, Height - (int)(14 * sc));
-        Star.SetBounds(Width - starSize - (int)(12 * sc), (Height - starSize) / 2, starSize, starSize);
+        var size = Math.Max(10, Height - (int)(14 * sc));
+        Star.SetBounds(Width - size - (int)(12 * sc), (Height - size) / 2, size, size);
+        SearchButton.SetBounds(Star.Left - size - (int)(2 * sc), (Height - size) / 2, size, size);
+
         var left = (int)(44 * sc);
-        var width = Math.Max(20, Star.Left - left - (int)(4 * sc));
+        var width = Math.Max(20, SearchButton.Left - left - (int)(4 * sc));
         Box.Width = width;
         Box.Left = left;
         Box.Top = (Height - Box.Height) / 2;
     }
+
     protected override void OnMouseDown(MouseEventArgs e)
     {
         base.OnMouseDown(e);
         Box.Focus();
     }
+
     protected override void OnPaint(PaintEventArgs e)
     {
         var g = e.Graphics;
         Begin(g);
+
         var inset = 3f * Sc; // miejsce na poświatę
         var rect = new RectangleF(inset, inset, Width - 2f * inset, Height - 2f * inset);
         var focused = Box.Focused;
-        using var path = Gfx.Round(rect, rect.Height / 2f);
+        var radius = Gfx.Rad(rect.Height / 2f);
+        using var path = Gfx.Round(rect, radius);
+
         if (focused)
         {
             // miękka poświata w kolorze akcentu (trzy cienkie obrysy o malejącej przezroczystości)
@@ -268,29 +268,45 @@ internal sealed class AddressBar : ChromeControl
                 g.DrawPath(glow, path);
             }
         }
+
         using (var fill = new SolidBrush(Theme.Pill)) g.FillPath(fill, path);
+
         if (Theme.Dark)
         {
             // delikatny połysk szkła na górnej krawędzi
             var state = g.Save();
             g.SetClip(new RectangleF(rect.X, rect.Y, rect.Width, rect.Height / 2f));
             using var inner = Gfx.Round(RectangleF.Inflate(rect, -1.5f * Sc, -1.5f * Sc),
-                (rect.Height - 3f * Sc) / 2f);
+                Math.Max(0f, radius - 1.5f * Sc));
             using var hp = new Pen(Color.FromArgb(28, 255, 255, 255), 1f * Sc);
             g.DrawPath(hp, inner);
             g.Restore(state);
         }
+
         var borderColor = focused ? Theme.Accent
             : Theme.Dark ? Color.FromArgb(70, 255, 255, 255) : Theme.PillBorder;
         using (var border = new Pen(borderColor, focused ? 1.5f * Sc : 1f))
             g.DrawPath(border, path);
+
+        // ikona bezpieczeństwa: kłódka (https), ostrzeżenie (http) albo lupa (strona startowa, puste)
         var s = 16f * Sc;
         var icon = new RectangleF(inset + 12f * Sc, (Height - s) / 2f, s, s);
-        Icons.Draw(g, _secure ? IconKind.Lock : IconKind.Search, icon,
-            _secure ? Theme.Accent : Theme.TextDim);
+        switch (_mode)
+        {
+            case AddressMode.Secure:
+                Icons.Draw(g, IconKind.Lock, icon, Theme.Accent);
+                break;
+            case AddressMode.Insecure:
+                Icons.Draw(g, IconKind.Warning, icon, Color.FromArgb(0xE0, 0x9A, 0x2B));
+                break;
+            default:
+                Icons.Draw(g, IconKind.Search, icon, Theme.TextDim);
+                break;
+        }
     }
 }
-/// <summary>Pasek narzędzi: nawigacja, pasek adresu, zegar i przyciski po prawej.</summary>
+
+/// <summary>Pasek narzędzi: nawigacja, pasek adresu i przyciski po prawej.</summary>
 internal sealed class Toolbar : ChromeControl
 {
     public RoundButton Back { get; } = new() { Icon = IconKind.Back };
@@ -298,22 +314,35 @@ internal sealed class Toolbar : ChromeControl
     public RoundButton Reload { get; } = new() { Icon = IconKind.Reload };
     public RoundButton Home { get; } = new() { Icon = IconKind.Home };
     public AddressBar Address { get; } = new();
-    public ClockLabel Clock { get; } = new();
     public RoundButton Shield { get; } = new() { Icon = IconKind.Shield };
     public RoundButton Downloads { get; } = new() { Icon = IconKind.Download };
     public RoundButton Menu { get; } = new() { Icon = IconKind.Menu };
     public RoundButton Profile { get; } = new();
-    public int ClockWidthDip { get; set; } = 64;
+    private bool _profileOnLeft;
+
+    /// <summary>Przycisk profilu po lewej (przed strzałkami) zamiast po prawej.</summary>
+    public bool ProfileOnLeft
+    {
+        get => _profileOnLeft;
+        set
+        {
+            if (_profileOnLeft == value) return;
+            _profileOnLeft = value;
+            PerformLayout();
+        }
+    }
+
     public Toolbar()
     {
         UseTabBack = true;
         var all = new ChromeControl[]
         {
-            Back, Forward, Reload, Home, Address, Clock, Shield, Downloads, Menu, Profile,
+            Back, Forward, Reload, Home, Address, Shield, Downloads, Menu, Profile,
         };
         foreach (var c in all) c.UseTabBack = true;
         Controls.AddRange(all);
     }
+
     protected override void OnThemeChanged()
     {
         foreach (Control c in Controls)
@@ -321,6 +350,7 @@ internal sealed class Toolbar : ChromeControl
             if (c is ChromeControl cc) cc.Theme = Theme;
         }
     }
+
     protected override void OnLayout(LayoutEventArgs levent)
     {
         base.OnLayout(levent);
@@ -329,33 +359,44 @@ internal sealed class Toolbar : ChromeControl
         var gap = (int)(2 * sc);
         var pad = (int)(10 * sc);
         var y = (Height - bs) / 2;
+
+        // lewa strona: (profil) + wstecz, dalej, odśwież, strona główna
         var x = pad;
+        if (_profileOnLeft)
+        {
+            Profile.SetBounds(x, y, bs, bs);
+            x += bs + gap + (int)(6 * sc);
+        }
         foreach (var b in new[] { Back, Forward, Reload, Home })
         {
             b.SetBounds(x, y, bs, bs);
             x += bs + gap;
         }
-        var left = x + (int)(8 * sc);
+        var leftEnd = x;
+
+        // prawa strona: tarcza, pobrane, menu (i profil, jeśli jest po prawej)
+        var right = _profileOnLeft
+            ? new[] { Menu, Downloads, Shield }
+            : new[] { Profile, Menu, Downloads, Shield };
         var r = Width - pad;
-        foreach (var b in new[] { Profile, Menu, Downloads, Shield })
+        foreach (var b in right)
         {
             r -= bs;
             b.SetBounds(r, y, bs, bs);
             r -= gap;
         }
-        if (Clock.Visible)
-        {
-            var cw = (int)(ClockWidthDip * sc);
-            r -= cw;
-            Clock.SetBounds(r, y, cw, bs);
-            r -= gap;
-        }
+        var rightWidth = Width - (r + gap);
+
+        // pasek adresu leży dokładnie na środku okna: z obu stron zostawiamy tyle samo miejsca
+        var side = Math.Max(leftEnd, rightWidth) + (int)(10 * sc);
         var ah = Math.Min((int)(40 * sc), Height - (int)(4 * sc));
-        var right = r - (int)(6 * sc);
-        Address.SetBounds(left, (Height - ah) / 2, Math.Max(120, right - left), ah);
+        var w = Math.Min(Math.Max(120, Width - 2 * side), (int)(900 * sc));
+        Address.SetBounds((Width - w) / 2, (Height - ah) / 2, w, ah);
     }
+
     protected override void OnPaint(PaintEventArgs e) => Begin(e.Graphics);
 }
+
 /// <summary>Pasek kart: karty z zaokrąglonymi górnymi rogami, ikony stron, przycisk zamykania i „+”.</summary>
 internal sealed class TabStrip : ChromeControl
 {
@@ -502,14 +543,18 @@ internal sealed class TabStrip : ChromeControl
         var hover = i == _hover;
         if (selected)
         {
-            using var path = TabPath(r, 10f * Sc, Theme.Glass ? 0f : 7f * Sc);
+            using var path = TabPath(r, Gfx.Rad(10f * Sc), Theme.Glass ? 0f : 7f * Sc);
             using var fill = new SolidBrush(Theme.TabActive);
             g.FillPath(fill, path);
+
+            // cienka linia w kolorze akcentu u góry – aktywna karta jest wyraźnie widoczna w każdym motywie
+            using var mark = new Pen(Theme.Accent, 2.2f * Sc) { StartCap = LineCap.Round, EndCap = LineCap.Round };
+            g.DrawLine(mark, r.X + 14f * Sc, r.Y + 1.8f * Sc, r.Right - 14f * Sc, r.Y + 1.8f * Sc);
         }
         else if (hover)
         {
             var hr = new RectangleF(r.X, r.Y, r.Width, r.Height - 6f * Sc);
-            using var path = Gfx.Round(hr, 9f * Sc);
+            using var path = Gfx.Round(hr, Gfx.Rad(9f * Sc));
             using var fill = new SolidBrush(Theme.TabHover);
             g.FillPath(fill, path);
         }
@@ -645,7 +690,7 @@ internal sealed class BookmarkBar : ChromeControl
         _hits.Clear();
         _overflowRect = RectangleF.Empty;
         _overflowFrom = -1;
-        using var font = new Font(Font.FontFamily, 9f);
+        var font = UiFonts.Bookmark;
         var items = _store?.Items ?? new List<Bookmark>();
         if (items.Count == 0)
         {
@@ -672,25 +717,15 @@ internal sealed class BookmarkBar : ChromeControl
             }
             var rect = new RectangleF(x, y, w, h);
             _hits.Add((rect, bm));
-            if (i == _hover)
-            {
-                using var path = Gfx.Round(rect, h / 2f);
-                using var fill = new SolidBrush(Theme.ChipHover);
+            using (var path = Gfx.Round(rect, Gfx.Rad(h / 2f)))
+            using (var fill = new SolidBrush(i == _hover ? Theme.ChipHover : Theme.Chip))
                 g.FillPath(fill, path);
-            }
-            else
-            {
-                using var path = Gfx.Round(rect, h / 2f);
-                using var fill = new SolidBrush(Theme.Chip);
-                g.FillPath(fill, path);
-            }
             // kolorowa kropka z pierwszą literą (zamiast ikony strony)
             var dot = new RectangleF(rect.X + 7f * Sc, rect.Y + (h - 16f * Sc) / 2f, 16f * Sc, 16f * Sc);
             using (var db = new SolidBrush(Gfx.ColorFor(text)))
                 g.FillEllipse(db, dot);
-            using (var lf = new Font(Font.FontFamily, 7.5f, FontStyle.Bold))
-                g.DrawString(text.Trim().Length > 0 ? text.Trim()[..1].ToUpperInvariant() : "?", lf,
-                    Brushes.White, dot, Gfx.CenterFmt);
+            g.DrawString(text.Trim().Length > 0 ? text.Trim()[..1].ToUpperInvariant() : "?", UiFonts.BookmarkInitial,
+                Brushes.White, dot, Gfx.CenterFmt);
             using (var tb = new SolidBrush(Theme.Text))
                 g.DrawString(text, font, tb,
                     new RectangleF(dot.Right + 6f * Sc, rect.Y, rect.Right - dot.Right - 10f * Sc, h), Gfx.LeftFmt);
@@ -699,7 +734,7 @@ internal sealed class BookmarkBar : ChromeControl
         if (_overflowFrom >= 0)
         {
             _overflowRect = new RectangleF(x, y, 30f * Sc, h);
-            using var path = Gfx.Round(_overflowRect, h / 2f);
+            using var path = Gfx.Round(_overflowRect, Gfx.Rad(h / 2f));
             using var fill = new SolidBrush(_hoverOverflow ? Theme.ChipHover : Theme.Chip);
             g.FillPath(fill, path);
             using var tb = new SolidBrush(Theme.Text);

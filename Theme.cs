@@ -13,7 +13,7 @@ internal sealed class Theme
     public Color TextDim { get; init; }
     public Color Pill { get; init; }
     public Color PillBorder { get; init; }
-    public Color Accent { get; init; }
+    public Color Accent { get; private set; }
     public Color ButtonHover { get; init; }
     public Color Chip { get; init; }
     public Color ChipHover { get; init; }
@@ -29,6 +29,14 @@ internal sealed class Theme
     public Color Chrome => Glass && GlassActive ? Color.Black : ChromeSolid;
     private static Color C(string hex) => ColorTranslator.FromHtml(hex);
     private static Color A(int alpha, int r, int g, int b) => Color.FromArgb(alpha, r, g, b);
+
+    /// <summary>Kopia motywu z innym kolorem akcentu (wybór koloru w Ustawieniach).</summary>
+    public Theme WithAccent(Color accent)
+    {
+        var t = (Theme)MemberwiseClone();
+        t.Accent = accent;
+        return t;
+    }
 
     /// <summary>Kopia motywu pod inną nazwą (używane przez motyw Systemowy).</summary>
     private Theme Renamed(string name)
@@ -124,21 +132,21 @@ internal sealed class Theme
         Name = "Szkło",
         Dark = true,
         Glass = true,
-        ChromeSolid = C("#1B2A3B"),
-        TabHover = A(34, 255, 255, 255),
-        TabActive = A(72, 255, 255, 255),
+        ChromeSolid = C("#0F1824"),
+        TabHover = A(46, 255, 255, 255),
+        TabActive = A(110, 255, 255, 255),
         Text = C("#F2F6FB"),
         TextDim = C("#BAC6D6"),
-        Pill = C("#2B3647"),
-        PillBorder = C("#46546A"),
+        Pill = C("#131D2A"),
+        PillBorder = C("#4A5B73"),
         Accent = C("#7DD3FC"),
-        ButtonHover = A(46, 255, 255, 255),
-        Chip = A(34, 255, 255, 255),
-        ChipHover = A(70, 255, 255, 255),
-        Menu = C("#202C3C"),
-        MenuHover = C("#33425A"),
-        PageBack = C("#18232F"),
-        Separator = C("#3A4A60"),
+        ButtonHover = A(56, 255, 255, 255),
+        Chip = A(40, 255, 255, 255),
+        ChipHover = A(78, 255, 255, 255),
+        Menu = C("#16212E"),
+        MenuHover = C("#2A3A50"),
+        PageBack = C("#0F1824"),
+        Separator = C("#33435A"),
         Css = "--bg:linear-gradient(155deg,#0f2740 0%,#1b3b6f 46%,#0f766e 100%);--text:#f2f6fb;--dim:#bcc8d8;" +
               "--card:rgba(255,255,255,.12);--cardb:rgba(255,255,255,.24);--accent:#7dd3fc;" +
               "--streak:rgba(255,255,255,.55);--input:rgba(255,255,255,.14);--btnfg:#06202a",
