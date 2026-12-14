@@ -1,6 +1,6 @@
 ; Instalator Breezy Browser (Inno Setup 6)
 #define MyAppName "Breezy Browser"
-#define MyAppVersion "1.1.0"
+#define MyAppVersion "1.1.1"
 #define MyAppExe "BreezyBrowser.exe"
 [Setup]
 AppId={{7E3C9A41-2B6D-4F08-8C15-A9D4E6B20F37}
@@ -32,7 +32,13 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 [Files]
 Source: "publish\{#MyAppExe}"; DestDir: "{app}"; Flags: ignoreversion
 [Icons]
-Name: "{autoprograms}\Breezy Browser"; Filename: "{app}\{#MyAppExe}"
-Name: "{autodesktop}\Breezy Browser"; Filename: "{app}\{#MyAppExe}"; Tasks: desktopicon
+Name: "{autoprograms}\Breezy Browser"; Filename: "{app}\{#MyAppExe}"; IconFilename: "{app}\{#MyAppExe}"
+Name: "{autodesktop}\Breezy Browser"; Filename: "{app}\{#MyAppExe}"; IconFilename: "{app}\{#MyAppExe}"; Tasks: desktopicon
+[InstallDelete]
+; Skróty ze starej nazwy programu (Wind Browser) znikają przy instalacji lub aktualizacji
+Type: files; Name: "{autodesktop}\Wind Browser.lnk"
+Type: files; Name: "{autoprograms}\Wind Browser.lnk"
+Type: files; Name: "{userdesktop}\Wind Browser.lnk"
+Type: files; Name: "{userprograms}\Wind Browser.lnk"
 [Run]
 Filename: "{app}\{#MyAppExe}"; Description: "{cm:LaunchProgram,Breezy Browser}"; Flags: nowait postinstall skipifsilent

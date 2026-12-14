@@ -109,6 +109,51 @@ internal sealed class ThemedRenderer : ToolStripProfessionalRenderer
         RoundedEdges = false;
     }
 
+    private static float Scale(Control? c) => (c?.DeviceDpi ?? 96) / 96f;
+
+    protected override void OnRenderToolStripBackground(ToolStripRenderEventArgs e)
+    {
+        using var b = new SolidBrush(_t.Menu);
+        e.Graphics.FillRectangle(b, e.AffectedBounds);
+    }
+
+    protected override void OnRenderImageMargin(ToolStripRenderEventArgs e)
+    {
+        // bez osobnego pasa na ikony – tło menu jest jednolite
+    }
+
+    /// <summary>Zaokrąglona ramka menu (kształt okna ustawia MenuStyle przez Region).</summary>
+    protected override void OnRenderToolStripBorder(ToolStripRenderEventArgs e)
+    {
+        var g = e.Graphics;
+        Gfx.Smooth(g);
+        var r = new RectangleF(0.5f, 0.5f, e.ToolStrip.Width - 1.5f, e.ToolStrip.Height - 1.5f);
+        using var path = Gfx.Round(r, 10f * Scale(e.ToolStrip));
+        using var pen = new Pen(_t.Separator, 1f);
+        g.DrawPath(pen, path);
+    }
+
+    protected override void OnRenderMenuItemBackground(ToolStripItemRenderEventArgs e)
+    {
+        if (!e.Item.Selected && !e.Item.Pressed) return;
+        if (!e.Item.Enabled) return;
+        var g = e.Graphics;
+        Gfx.Smooth(g);
+        var sc = Scale(e.ToolStrip);
+        var r = new RectangleF(4f * sc, 1f * sc, e.Item.Width - 8f * sc, e.Item.Height - 2f * sc);
+        using var path = Gfx.Round(r, 7f * sc);
+        using var b = new SolidBrush(_t.MenuHover);
+        g.FillPath(b, path);
+    }
+
+    protected override void OnRenderSeparator(ToolStripSeparatorRenderEventArgs e)
+    {
+        var sc = Scale(e.ToolStrip);
+        var y = e.Item.Height / 2;
+        using var pen = new Pen(_t.Separator, 1f);
+        e.Graphics.DrawLine(pen, 12f * sc, y, e.Item.Width - 12f * sc, y);
+    }
+
     protected override void OnRenderItemText(ToolStripItemTextRenderEventArgs e)
     {
         e.TextColor = e.Item.Enabled ? _t.Text : _t.TextDim;
@@ -117,7 +162,7 @@ internal sealed class ThemedRenderer : ToolStripProfessionalRenderer
 
     protected override void OnRenderArrow(ToolStripArrowRenderEventArgs e)
     {
-        e.ArrowColor = _t.Text;
+        e.ArrowColor = _t.TextDim;
         base.OnRenderArrow(e);
     }
 }

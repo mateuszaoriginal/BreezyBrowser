@@ -11,9 +11,9 @@
     <RootNamespace>WindBrowser</RootNamespace>
     <Product>Breezy Browser</Product>
     <Company>Breezy</Company>
-    <Version>1.1.0</Version>
-    <AssemblyVersion>1.1.0.0</AssemblyVersion>
-    <FileVersion>1.1.0.0</FileVersion>
+    <Version>1.1.1</Version>
+    <AssemblyVersion>1.1.1.0</AssemblyVersion>
+    <FileVersion>1.1.1.0</FileVersion>
     <ApplicationIcon>wind.ico</ApplicationIcon>
     <ApplicationHighDpiMode>SystemAware</ApplicationHighDpiMode>
   </PropertyGroup>
@@ -22,7 +22,8 @@
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.*" />
   </ItemGroup>
   <ItemGroup>
-    <!-- Strona startowa: osobny plik start.html, wkompilowany w program (działa też w pojedynczym pliku .exe) -->
+    <!-- Strona startowa i strona ustawień: osobne pliki HTML wkompilowane w program (działa też w pojedynczym pliku .exe) -->
     <EmbeddedResource Include="start.html" LogicalName="start.html" />
+    <EmbeddedResource Include="settings.html" LogicalName="settings.html" />
   </ItemGroup>
 </Project>

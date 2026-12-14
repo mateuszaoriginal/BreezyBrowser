@@ -108,11 +108,11 @@ internal static class StartPage
         }
 
         // zaokrąglenia: pole wyszukiwania, kafelki, karty
-        var (rs, rt, rc) = settings.CornerRadius switch
+        var (rs, rt, rc, rk) = settings.CornerRadius switch
         {
-            "small" => ("12px", "8px", "10px"),
-            "medium" => ("22px", "14px", "16px"),
-            _ => ("999px", "999px", "22px"),
+            "small" => ("12px", "8px", "10px", "10px"),
+            "medium" => ("22px", "14px", "16px", "16px"),
+            _ => ("999px", "999px", "22px", "22px"),
         };
 
         var accentCss = "";
@@ -126,7 +126,6 @@ internal static class StartPage
 
         var links = JsonSerializer.Serialize(
             bookmarks.Items.Take(8).Select(b => new { t = string.IsNullOrWhiteSpace(b.Title) ? b.Url : b.Title, u = b.Url }));
-        var profile = Profiles.Current == Profiles.DefaultName ? "" : Profiles.Current;
 
         return LoadTemplate()
             .Replace("%%WALL%%", photo != null ? "photo" : wall)
@@ -134,13 +133,15 @@ internal static class StartPage
             .Replace("%%RS%%", rs)
             .Replace("%%RT%%", rt)
             .Replace("%%RC%%", rc)
+            .Replace("%%RK%%", rk)
+            .Replace("%%ANIM%%", settings.AnimatedBackground ? "on" : "off")
+            .Replace("%%TOKEN%%", PageToken.Value)
             .Replace("%%PHOTOVAR%%", photoVar)
             .Replace("%%ACCENTCSS%%", accentCss)
             .Replace("%%SEARCHCLASS%%", settings.ShowSearchOnStart ? "" : "hide")
             .Replace("%%PLACEHOLDER%%", System.Net.WebUtility.HtmlEncode(settings.SearchPlaceholder))
             .Replace("%%H12%%", settings.Use24HourClock ? "false" : "true")
             .Replace("%%CITY%%", JsonSerializer.Serialize(settings.City))
-            .Replace("%%PROFILE%%", JsonSerializer.Serialize(profile))
             .Replace("%%LINKS%%", links)
             .Replace("%%NAME%%", AppInfo.Name)
             .Replace("%%VERSION%%", AppInfo.Version);

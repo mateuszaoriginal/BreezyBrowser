@@ -4,7 +4,8 @@ using System.Runtime.InteropServices;
 namespace WindBrowser;
 internal enum IconKind
 {
-    None, Back, Forward, Reload, Stop, Home, Star, Shield, Download, Menu, Plus, Lock, Search, Close, Bookmark, Warning
+    None, Back, Forward, Reload, Stop, Home, Star, Shield, Download, Menu, Plus, Lock, Search, Close, Bookmark, Warning,
+    Minimize, Maximize, Restore, History, Gear, Print, Globe, Code, Fullscreen, Info, Check, Copy, Folder, Theme
 }
 /// <summary>Czcionki używane przy rysowaniu pasków – tworzone raz, nie przy każdym odświeżeniu.</summary>
 internal static class UiFonts
@@ -201,6 +202,79 @@ internal static class Icons
                 g.DrawArc(pen, cx - 3.5f * u, cy - 7f * u, 7f * u, 9f * u, 180, 180);
                 break;
             }
+            case IconKind.Minimize:
+                g.DrawLine(pen, P(-5f, 0f), P(5f, 0f));
+                break;
+            case IconKind.Maximize:
+                g.DrawRectangle(pen, cx - 5f * u, cy - 5f * u, 10f * u, 10f * u);
+                break;
+            case IconKind.Restore:
+                g.DrawRectangle(pen, cx - 5f * u, cy - 2f * u, 8f * u, 8f * u);
+                g.DrawLines(pen, new[] { P(-2f, -2f), P(-2f, -5f), P(6f, -5f), P(6f, 3f), P(3f, 3f) });
+                break;
+            case IconKind.History:
+                g.DrawEllipse(pen, cx - 7f * u, cy - 7f * u, 14f * u, 14f * u);
+                g.DrawLines(pen, new[] { P(0f, -3.5f), P(0f, 0.5f), P(3f, 2.5f) });
+                break;
+            case IconKind.Gear:
+            {
+                g.DrawEllipse(pen, cx - 2.6f * u, cy - 2.6f * u, 5.2f * u, 5.2f * u);
+                for (var i = 0; i < 8; i++)
+                {
+                    var a = i * MathF.PI / 4f;
+                    var c = MathF.Cos(a);
+                    var sn = MathF.Sin(a);
+                    g.DrawLine(pen, cx + c * 5.4f * u, cy + sn * 5.4f * u, cx + c * 7.8f * u, cy + sn * 7.8f * u);
+                }
+                g.DrawEllipse(pen, cx - 5.4f * u, cy - 5.4f * u, 10.8f * u, 10.8f * u);
+                break;
+            }
+            case IconKind.Print:
+                g.DrawRectangle(pen, cx - 4f * u, cy - 7f * u, 8f * u, 5f * u);
+                g.DrawRectangle(pen, cx - 7f * u, cy - 2f * u, 14f * u, 6f * u);
+                g.DrawRectangle(pen, cx - 4f * u, cy + 1.5f * u, 8f * u, 5.5f * u);
+                break;
+            case IconKind.Globe:
+                g.DrawEllipse(pen, cx - 7.5f * u, cy - 7.5f * u, 15f * u, 15f * u);
+                g.DrawEllipse(pen, cx - 3.2f * u, cy - 7.5f * u, 6.4f * u, 15f * u);
+                g.DrawLine(pen, P(-7.5f, 0f), P(7.5f, 0f));
+                break;
+            case IconKind.Code:
+                g.DrawLines(pen, new[] { P(-3f, -4.5f), P(-7.5f, 0f), P(-3f, 4.5f) });
+                g.DrawLines(pen, new[] { P(3f, -4.5f), P(7.5f, 0f), P(3f, 4.5f) });
+                g.DrawLine(pen, P(1.5f, -5.5f), P(-1.5f, 5.5f));
+                break;
+            case IconKind.Fullscreen:
+                g.DrawLines(pen, new[] { P(-7f, -2.5f), P(-7f, -7f), P(-2.5f, -7f) });
+                g.DrawLines(pen, new[] { P(2.5f, -7f), P(7f, -7f), P(7f, -2.5f) });
+                g.DrawLines(pen, new[] { P(7f, 2.5f), P(7f, 7f), P(2.5f, 7f) });
+                g.DrawLines(pen, new[] { P(-2.5f, 7f), P(-7f, 7f), P(-7f, 2.5f) });
+                break;
+            case IconKind.Info:
+            {
+                g.DrawEllipse(pen, cx - 7.5f * u, cy - 7.5f * u, 15f * u, 15f * u);
+                g.DrawLine(pen, P(0f, -0.5f), P(0f, 4f));
+                var dot = P(0f, -3.8f);
+                g.FillEllipse(brush, dot.X - 0.9f * u, dot.Y - 0.9f * u, 1.8f * u, 1.8f * u);
+                break;
+            }
+            case IconKind.Check:
+                g.DrawLines(pen, new[] { P(-5.5f, 0.5f), P(-2f, 4f), P(5.5f, -4f) });
+                break;
+            case IconKind.Copy:
+                g.DrawRectangle(pen, cx - 6f * u, cy - 2f * u, 9f * u, 9f * u);
+                g.DrawLines(pen, new[] { P(-3f, -2f), P(-3f, -6.5f), P(6.5f, -6.5f), P(6.5f, 2.5f), P(3f, 2.5f) });
+                break;
+            case IconKind.Folder:
+                g.DrawLines(pen, new[]
+                {
+                    P(-7.5f, -4.5f), P(-7.5f, 6f), P(7.5f, 6f), P(7.5f, -2.5f), P(0.5f, -2.5f), P(-1.5f, -4.5f), P(-7.5f, -4.5f),
+                });
+                break;
+            case IconKind.Theme:
+                g.DrawEllipse(pen, cx - 7f * u, cy - 7f * u, 14f * u, 14f * u);
+                g.FillPie(brush, cx - 7f * u, cy - 7f * u, 14f * u, 14f * u, 90, 180);
+                break;
             case IconKind.Search:
             {
                 var r = 4.6f * u;
@@ -227,6 +301,8 @@ internal static class Dwm
     private const int UseImmersiveDarkMode = 20;
     private const int CaptionColor = 35;
     private const int TextColor = 36;
+    private const int WindowCornerPreference = 33;
+    private const int BorderColor = 34;
     private const int SystemBackdropType = 38;
     public static bool Win11 => Environment.OSVersion.Version.Build >= 22000;
     public static bool BackdropSupported => Environment.OSVersion.Version.Build >= 22621;
@@ -261,6 +337,11 @@ internal static class Dwm
         var h = form.Handle;
         var margins = new Margins();
         Set(h, UseImmersiveDarkMode, theme.Dark ? 1 : 0);
+        if (Win11)
+        {
+            Set(h, WindowCornerPreference, 2);              // 2 = zaokrąglone rogi okna
+            Set(h, BorderColor, ColorRef(theme.Separator)); // cienka ramka okna w kolorze motywu
+        }
         if (theme.Glass && BackdropSupported)
         {
             Set(h, SystemBackdropType, 3); // 3 = akryl

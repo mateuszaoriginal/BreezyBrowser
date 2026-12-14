@@ -59,6 +59,34 @@ internal sealed class Theme
         catch { return false; }
     }
 
+    /// <summary>
+    /// Domyślny motyw Breezy: głęboki granat. Paski są szaroniebieskie i lekko jaśniejsze od tła
+    /// (kolory są „wymieszane” z góry, bo prawdziwa przezroczystość działa tylko w motywie Szkło).
+    /// </summary>
+    public static readonly Theme Breezy = new()
+    {
+        Name = "Breezy",
+        Dark = true,
+        ChromeSolid = C("#0B1325"),
+        TabHover = C("#131D33"),
+        TabActive = C("#19243B"),
+        Text = C("#E8EEFA"),
+        TextDim = C("#93A3C0"),
+        Pill = C("#243049"),
+        PillBorder = C("#3A4B6E"),
+        Accent = C("#4DA6FF"),
+        ButtonHover = A(40, 255, 255, 255),
+        Chip = A(26, 255, 255, 255),
+        ChipHover = A(54, 255, 255, 255),
+        Menu = C("#121C31"),
+        MenuHover = C("#22314F"),
+        PageBack = C("#0B1325"),
+        Separator = C("#2A3857"),
+        Css = "--bg:linear-gradient(160deg,#050d1f 0%,#0a1d3f 60%,#0d2a5c 100%);--text:#e8eefa;--dim:#93a3c0;" +
+              "--card:rgba(255,255,255,.07);--cardb:rgba(255,255,255,.12);--accent:#4da6ff;" +
+              "--streak:rgba(120,180,255,.30);--input:rgba(255,255,255,.08);--btnfg:#04122b",
+    };
+
     public static readonly Theme Windy = new()
     {
         Name = "Wietrzny",
@@ -154,7 +182,7 @@ internal sealed class Theme
     /// <summary>Motyw Systemowy: przy starcie programu bierze Jasny albo Ciemny, zależnie od Windowsa.</summary>
     public static readonly Theme System_ = (SystemIsDark() ? Night : Light).Renamed("Systemowy");
 
-    public static readonly Theme[] All = { Windy, Light, Night, System_, Glass_ };
+    public static readonly Theme[] All = { Breezy, Windy, Light, Night, System_, Glass_ };
     public static Theme ByName(string? name) =>
-        All.FirstOrDefault(t => t.Name == name) ?? Windy;
+        All.FirstOrDefault(t => t.Name == name) ?? Breezy;
 }

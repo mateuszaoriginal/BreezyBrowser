@@ -25,7 +25,7 @@ internal sealed class AppSettings
     private static readonly string[] WallpaperIds = { "breezy", "zmierzch", "las", "grafit", "poranek", "photo" };
 
     // ---- Wygląd ----
-    public string Theme { get; set; } = "Wietrzny";
+    public string Theme { get; set; } = "Breezy";
 
     /// <summary>Tapeta strony startowej: breezy, zmierzch, las, grafit, poranek albo photo (własne zdjęcie).</summary>
     public string Wallpaper { get; set; } = "breezy";
@@ -35,6 +35,15 @@ internal sealed class AppSettings
 
     /// <summary>Zaokrąglenie rogów: small, medium albo full (pigułki).</summary>
     public string CornerRadius { get; set; } = "full";
+
+    /// <summary>Delikatna animacja wiatru na stronie startowej (wyłączana też, gdy system ogranicza animacje).</summary>
+    public bool AnimatedBackground { get; set; } = true;
+
+    /// <summary>
+    /// Znacznik jednorazowej zmiany: w 1.1.1 domyślnym motywem jest Breezy (granat). Jeśli ktoś miał jeszcze
+    /// dawny domyślny „Wietrzny”, przy pierwszym uruchomieniu dostaje Breezy; inne wybrane motywy zostają.
+    /// </summary>
+    public bool BreezyThemeApplied { get; set; }
 
     // ---- Start ----
     public bool ShowSearchOnStart { get; set; } = true;
@@ -114,6 +123,12 @@ internal sealed class AppSettings
     /// <summary>Ręcznie zmieniony lub uszkodzony plik nie może psuć programu – złe wartości wracają do domyślnych.</summary>
     private void Normalize()
     {
+        if (!BreezyThemeApplied)
+        {
+            if (Theme == "Wietrzny") Theme = "Breezy";
+            BreezyThemeApplied = true;
+        }
+
         if (!WallpaperIds.Contains(Wallpaper)) Wallpaper = "breezy";
         if (CornerRadius != "small" && CornerRadius != "medium" && CornerRadius != "full") CornerRadius = "full";
         if (ProfileButtonSide != "left" && ProfileButtonSide != "right") ProfileButtonSide = "right";
@@ -123,4 +138,16 @@ internal sealed class AppSettings
     }
 
     public void Save() => Json.Write(FilePath, this);
+
+    /// <summary>„Przywróć domyślne”: wszystkie ustawienia wracają do wartości początkowych (zakładki, historia i hasła zostają).</summary>
+    public void ResetToDefaults()
+    {
+        var defaults = new AppSettings();
+        foreach (var p in typeof(AppSettings).GetProperties())
+        {
+            if (p.CanRead && p.CanWrite && p.GetIndexParameters().Length == 0)
+                p.SetValue(this, p.GetValue(defaults));
+        }
+        BreezyThemeApplied = true;
+    }
 }

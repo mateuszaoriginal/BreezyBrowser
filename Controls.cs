@@ -1,4 +1,5 @@
 using System.Drawing.Drawing2D;
+using System.Drawing.Imaging;
 namespace WindBrowser;
 /// <summary>Podstawa dla własnoręcznie rysowanych kontrolek paska (bez migotania, z obsługą motywów).</summary>
 internal abstract class ChromeControl : Control
@@ -40,10 +41,11 @@ internal abstract class ChromeControl : Control
     }
 }
 /// <summary>Okrągły przycisk z ikoną wektorową (lub literą – przycisk profilu).</summary>
-internal sealed class RoundButton : ChromeControl
+internal sealed class RoundButton : ChromeControl, IAnimated
 {
     private IconKind _icon;
     private bool _filled, _accent, _hover;
+    private float _hoverT; // 0–1: płynne pojawianie się podświetlenia
     private string _badge = "", _letter = "";
     private Color _letterColor = Color.Gray;
     private System.Windows.Forms.Timer? _popTimer;
@@ -90,18 +92,31 @@ internal sealed class RoundButton : ChromeControl
     }
     protected override void Dispose(bool disposing)
     {
-        if (disposing) _popTimer?.Dispose();
+        if (disposing)
+        {
+            AnimClock.Cancel(this);
+            _popTimer?.Dispose();
+        }
         base.Dispose(disposing);
+    }
+    public bool Step(float dt)
+    {
+        if (IsDisposed) return false;
+        var more = AnimClock.Move(ref _hoverT, _hover ? 1f : 0f, dt);
+        Invalidate();
+        return more;
     }
     protected override void OnMouseEnter(EventArgs e)
     {
         _hover = true;
+        AnimClock.Request(this);
         Invalidate();
         base.OnMouseEnter(e);
     }
     protected override void OnMouseLeave(EventArgs e)
     {
         _hover = false;
+        AnimClock.Request(this);
         Invalidate();
         base.OnMouseLeave(e);
     }
@@ -121,9 +136,9 @@ internal sealed class RoundButton : ChromeControl
         var g = e.Graphics;
         Begin(g);
         var r = new RectangleF(1f, 1f, Width - 2f, Height - 2f);
-        if (Enabled && _hover)
+        if (Enabled && _hoverT > 0.01f)
         {
-            using var b = new SolidBrush(Theme.ButtonHover);
+            using var b = new SolidBrush(AnimClock.Fade(Theme.ButtonHover, _hoverT));
             g.FillEllipse(b, r);
         }
         var bookmarkLike = _icon == IconKind.Bookmark || _icon == IconKind.Star;
@@ -397,23 +412,45 @@ internal sealed class Toolbar : ChromeControl
     protected override void OnPaint(PaintEventArgs e) => Begin(e.Graphics);
 }
 
-/// <summary>Pasek kart: karty z zaokrąglonymi górnymi rogami, ikony stron, przycisk zamykania i „+”.</summary>
-internal sealed class TabStrip : ChromeControl
+/// <summary>Przycisk okna w pasku kart.</summary>
+internal enum CaptionButton { Minimize, Maximize, Close }
+
+/// <summary>
+/// Pasek kart wstawiony w miejsce paska tytułu okna: po lewej ikona programu, potem zaokrąglone karty i „+”,
+/// po prawej przyciski okna. Puste miejsce służy do przeciągania okna (obsługuje je MainForm przez WM_NCHITTEST).
+/// Karty animują się płynnie (pojawianie, znikanie, przesuwanie sąsiadów, podświetlenia).
+/// </summary>
+internal sealed class TabStrip : ChromeControl, IAnimated
 {
     public sealed class Item
     {
         public string Title { get; set; } = "Nowa karta";
         public Image? Icon { get; set; }
         public bool Loading { get; set; }
+
+        // stan animacji (tylko dla paska)
+        internal float X, W, Alpha, HoverT, ActiveT, TargetX, TargetW;
     }
+
+    private const int WmNcHitTest = 0x0084;
+
     private readonly List<Item> _items = new();
+    private readonly List<Item> _ghosts = new();   // karty, które właśnie się zamykają
     private readonly System.Windows.Forms.Timer _spin = new() { Interval = 70 };
-    private int _selected = -1, _hover = -1, _angle;
-    private bool _hoverClose, _hoverPlus;
+    private readonly float[] _captionT = new float[3];
+    private int _selected = -1, _angle;
+    private Item? _hoverItem;
+    private bool _hoverClose, _hoverPlus, _maximized;
+    private int _hoverCaption = -1, _pressedCaption = -1;
+    private float _plusT;
+    private Image? _appIcon;
+
     public event Action<int>? TabSelected;
     public event Action<int>? TabCloseRequested;
     public event Action<int, Point>? TabContext;
     public event Action? NewTabRequested;
+    public event Action<CaptionButton>? CaptionClicked;
+
     public TabStrip()
     {
         _spin.Tick += (_, _) =>
@@ -423,80 +460,202 @@ internal sealed class TabStrip : ChromeControl
             else _spin.Stop();
         };
     }
+
     public int Count => _items.Count;
+
     public int SelectedIndex
     {
         get => _selected;
         set
         {
             _selected = value;
+            AnimClock.Request(this);
             Invalidate();
         }
     }
+
+    /// <summary>Mała ikona programu po lewej stronie paska.</summary>
+    public Image? AppIcon
+    {
+        get => _appIcon;
+        set
+        {
+            _appIcon = value;
+            Invalidate();
+        }
+    }
+
+    /// <summary>Okno zmaksymalizowane: karty sięgają krawędzi, a przycisk pokazuje „przywróć”.</summary>
+    public bool Maximized
+    {
+        get => _maximized;
+        set
+        {
+            if (_maximized == value) return;
+            _maximized = value;
+            ComputeTargets(true);
+            Invalidate();
+        }
+    }
+
     public void Insert(int index, Item item)
     {
         _items.Insert(index, item);
+        ComputeTargets(false);
+        item.X = item.TargetX;
+        if (AnimClock.Enabled)
+        {
+            item.W = 0f;
+            item.Alpha = 0f;
+        }
+        else
+        {
+            item.W = item.TargetW;
+            item.Alpha = 1f;
+        }
         Touch();
+        AnimClock.Request(this);
     }
+
     public void RemoveAt(int index)
     {
+        var item = _items[index];
         _items.RemoveAt(index);
-        _hover = -1;
+        if (_hoverItem == item) _hoverItem = null;
         _hoverClose = false;
-        Touch();
+        if (AnimClock.Enabled && item.W > 2f) _ghosts.Add(item);
+        ComputeTargets(false);
+        AnimClock.Request(this);
+        Invalidate();
     }
+
     /// <summary>Odświeża pasek i uruchamia animację ładowania, jeśli któraś karta się ładuje.</summary>
     public void Touch()
     {
         if (_items.Any(i => i.Loading) && !_spin.Enabled) _spin.Start();
         Invalidate();
     }
+
     protected override void Dispose(bool disposing)
     {
-        if (disposing) _spin.Dispose();
+        if (disposing)
+        {
+            AnimClock.Cancel(this);
+            _spin.Dispose();
+        }
         base.Dispose(disposing);
     }
+
+    protected override void OnResize(EventArgs e)
+    {
+        base.OnResize(e);
+        ComputeTargets(true);
+    }
+
     // ---------- układ ----------
+
+    private float TabsLeft => 38f * Sc;
+    private float CaptionWidth => 46f * Sc;
+    private float TabTop => (_maximized ? 2f : 5f) * Sc;
+    private float PlusSize => 28f * Sc;
+
     private float TabWidth()
     {
         if (_items.Count == 0) return 0f;
-        var avail = Width - Sc * (10f + 8f) - Sc * 36f;
-        return Math.Clamp(avail / _items.Count - Sc * 2f, Sc * 40f, Sc * 220f);
+        var avail = Width - TabsLeft - 3f * CaptionWidth - PlusSize - 44f * Sc;
+        return Math.Clamp(avail / _items.Count - 2f * Sc, 36f * Sc, 220f * Sc);
     }
-    /// <summary>Karta sięga do samego dołu paska, żeby zlała się z paskiem narzędzi.</summary>
-    private RectangleF TabRect(int i)
+
+    /// <summary>Wylicza, gdzie ma stać każda karta. Z snap=true karty od razu stają na miejscu (bez animacji).</summary>
+    private void ComputeTargets(bool snap)
     {
         var w = TabWidth();
-        var top = 6f * Sc;
-        return new RectangleF(10f * Sc + i * (w + 2f * Sc), top, w, Height - top);
+        var x = TabsLeft;
+        foreach (var item in _items)
+        {
+            item.TargetX = x;
+            item.TargetW = w;
+            x += w + 2f * Sc;
+            if (snap)
+            {
+                item.X = item.TargetX;
+                item.W = item.TargetW;
+                item.Alpha = 1f;
+            }
+        }
+        if (snap) _ghosts.Clear();
     }
-    /// <summary>Część karty, w której leżą ikona, tytuł i X (bez dolnego marginesu).</summary>
-    private RectangleF Content(RectangleF tab) =>
-        new(tab.X, tab.Y, tab.Width, tab.Height - 4f * Sc);
+
+    private RectangleF TabRect(Item item) =>
+        new(item.X, TabTop, Math.Max(0f, item.W), Height - TabTop);
+
+    private RectangleF Content(RectangleF tab) => new(tab.X, tab.Y, tab.Width, tab.Height - 4f * Sc);
+
     private RectangleF PlusRect()
     {
-        var size = 30f * Sc;
-        var last = TabRect(Math.Max(0, _items.Count - 1));
-        var x = Math.Min(last.Right + 4f * Sc, Width - size - 6f * Sc);
-        return new RectangleF(x, (Height - size) / 2f + 2f * Sc, size, size);
+        var x = _items.Count > 0 ? _items[^1].X + _items[^1].W + 4f * Sc : TabsLeft;
+        x = Math.Min(x, Width - 3f * CaptionWidth - PlusSize - 6f * Sc);
+        return new RectangleF(x, TabTop + (Height - TabTop - PlusSize) / 2f, PlusSize, PlusSize);
     }
+
+    private RectangleF CaptionRect(int i) =>
+        new(Width - (3 - i) * CaptionWidth, 0f, CaptionWidth, Height);
+
+    private int CaptionAt(Point p)
+    {
+        for (var i = 0; i < 3; i++)
+        {
+            if (CaptionRect(i).Contains(p)) return i;
+        }
+        return -1;
+    }
+
+    private RectangleF IconRect()
+    {
+        var s = 16f * Sc;
+        return new RectangleF(12f * Sc, (Height - s) / 2f, s, s);
+    }
+
     private RectangleF CloseRect(RectangleF content)
     {
         var s = 18f * Sc;
         return new RectangleF(content.Right - s - 8f * Sc, content.Y + (content.Height - s) / 2f, s, s);
     }
+
     private int HitTab(Point p, out bool onClose)
     {
         onClose = false;
         for (var i = 0; i < _items.Count; i++)
         {
-            var r = TabRect(i);
+            var r = TabRect(_items[i]);
             if (!r.Contains(p)) continue;
-            onClose = (i == _selected || i == _hover) && CloseRect(Content(r)).Contains(p);
+            onClose = (i == _selected || _items[i] == _hoverItem) && r.Width > 70f * Sc && CloseRect(Content(r)).Contains(p);
             return i;
         }
         return -1;
     }
+
+    /// <summary>Puste miejsce paska (nie karta, nie „+”, nie przyciski okna) – tu przeciąga się okno.</summary>
+    public bool IsDragArea(Point p) =>
+        ClientRectangle.Contains(p) && HitTab(p, out _) < 0 && !PlusRect().Contains(p) &&
+        CaptionAt(p) < 0 && !IconRect().Contains(p);
+
+    protected override void WndProc(ref Message m)
+    {
+        if (m.Msg == WmNcHitTest)
+        {
+            // „przezroczyste” miejsce: Windows pyta wtedy okno główne, które odpowie HTCAPTION (przeciąganie)
+            var l = m.LParam.ToInt64();
+            var screen = new Point((short)(l & 0xFFFF), (short)((l >> 16) & 0xFFFF));
+            if (IsDragArea(PointToClient(screen)))
+            {
+                m.Result = new IntPtr(-1);
+                return;
+            }
+        }
+        base.WndProc(ref m);
+    }
+
     /// <summary>Kształt aktywnej karty: zaokrąglone górne rogi i małe łuki u dołu (jak w Chrome).</summary>
     private static GraphicsPath TabPath(RectangleF r, float radius, float flare)
     {
@@ -512,133 +671,250 @@ internal sealed class TabStrip : ChromeControl
         p.CloseFigure();
         return p;
     }
+
+    // ---------- animacja ----------
+
+    public bool Step(float dt)
+    {
+        if (IsDisposed) return false;
+        var busy = false;
+
+        for (var i = 0; i < _items.Count; i++)
+        {
+            var it = _items[i];
+            busy |= AnimClock.Move(ref it.X, it.TargetX, dt, 0.3f);
+            busy |= AnimClock.Move(ref it.W, it.TargetW, dt, 0.3f);
+            busy |= AnimClock.Move(ref it.Alpha, 1f, dt);
+            busy |= AnimClock.Move(ref it.HoverT, it == _hoverItem ? 1f : 0f, dt);
+            busy |= AnimClock.Move(ref it.ActiveT, i == _selected ? 1f : 0f, dt);
+        }
+
+        for (var i = _ghosts.Count - 1; i >= 0; i--)
+        {
+            var g = _ghosts[i];
+            AnimClock.Move(ref g.W, 0f, dt, 0.3f);
+            AnimClock.Move(ref g.Alpha, 0f, dt);
+            AnimClock.Move(ref g.HoverT, 0f, dt);
+            if (g.W <= 0.6f || g.Alpha <= 0.02f) _ghosts.RemoveAt(i);
+            else busy = true;
+        }
+
+        for (var i = 0; i < 3; i++)
+            busy |= AnimClock.Move(ref _captionT[i], _hoverCaption == i ? 1f : 0f, dt);
+        busy |= AnimClock.Move(ref _plusT, _hoverPlus ? 1f : 0f, dt);
+
+        Invalidate();
+        return busy;
+    }
+
     // ---------- rysowanie ----------
+
     protected override void OnPaint(PaintEventArgs e)
     {
         var g = e.Graphics;
         Begin(g);
+
+        foreach (var ghost in _ghosts) DrawTab(g, ghost, false);
+
         // najpierw karty nieaktywne, aktywna na końcu (żeby leżała na wierzchu)
         for (var i = 0; i < _items.Count; i++)
         {
-            if (i != _selected) DrawTab(g, i);
+            if (i != _selected) DrawTab(g, _items[i], i + 1 < _items.Count && i + 1 != _selected);
         }
-        if (_selected >= 0 && _selected < _items.Count) DrawTab(g, _selected);
-        if (_items.Count > 0)
+        if (_selected >= 0 && _selected < _items.Count) DrawTab(g, _items[_selected], false);
+
+        var plus = PlusRect();
+        if (_plusT > 0.01f)
         {
-            var plus = PlusRect();
-            if (_hoverPlus)
+            using var b = new SolidBrush(AnimClock.Fade(Theme.ButtonHover, _plusT));
+            g.FillEllipse(b, plus);
+        }
+        Icons.Draw(g, IconKind.Plus, RectangleF.Inflate(plus, -7f * Sc, -7f * Sc), Theme.Text);
+
+        if (_appIcon != null)
+        {
+            var ir = IconRect();
+            g.DrawImage(_appIcon, ir);
+        }
+
+        DrawCaptionButtons(g);
+    }
+
+    private static Color Mix(Color a, Color b, float t) =>
+        Color.FromArgb(
+            (int)(a.A + (b.A - a.A) * t), (int)(a.R + (b.R - a.R) * t),
+            (int)(a.G + (b.G - a.G) * t), (int)(a.B + (b.B - a.B) * t));
+
+    private void DrawCaptionButtons(Graphics g)
+    {
+        var kinds = new[] { IconKind.Minimize, _maximized ? IconKind.Restore : IconKind.Maximize, IconKind.Close };
+        for (var i = 0; i < 3; i++)
+        {
+            var r = CaptionRect(i);
+            var t = _captionT[i];
+            var close = i == 2;
+            if (t > 0.01f)
             {
-                using var b = new SolidBrush(Theme.ButtonHover);
-                g.FillEllipse(b, plus);
+                var hover = close
+                    ? Color.FromArgb(255, 232, 17, 35)
+                    : Theme.Dark ? Color.FromArgb(46, 255, 255, 255) : Color.FromArgb(34, 0, 0, 0);
+                using var b = new SolidBrush(AnimClock.Fade(hover, t));
+                g.FillRectangle(b, r);
             }
-            Icons.Draw(g, IconKind.Plus, RectangleF.Inflate(plus, -7f * Sc, -7f * Sc), Theme.Text);
+            var glyph = close ? Mix(Theme.Text, Color.White, t) : Theme.Text;
+            var s = 16f * Sc;
+            var box = new RectangleF(r.X + (r.Width - s) / 2f, r.Y + (r.Height - s) / 2f, s, s);
+            Icons.Draw(g, kinds[i], box, glyph);
         }
     }
-    private void DrawTab(Graphics g, int i)
+
+    private static void DrawImageAlpha(Graphics g, Image img, RectangleF dest, float alpha)
     {
-        var item = _items[i];
-        var r = TabRect(i);
+        if (alpha >= 0.98f)
+        {
+            g.DrawImage(img, dest);
+            return;
+        }
+        var cm = new ColorMatrix { Matrix33 = Math.Clamp(alpha, 0f, 1f) };
+        using var ia = new ImageAttributes();
+        ia.SetColorMatrix(cm);
+        g.DrawImage(img, Rectangle.Round(dest), 0, 0, img.Width, img.Height, GraphicsUnit.Pixel, ia);
+    }
+
+    private void DrawTab(Graphics g, Item item, bool separatorAfter)
+    {
+        var r = TabRect(item);
+        if (r.Width < 3f * Sc) return;
         var content = Content(r);
-        var selected = i == _selected;
-        var hover = i == _hover;
-        if (selected)
+        var a = item.ActiveT;
+        var h = item.HoverT * (1f - a);
+        var alpha = item.Alpha;
+
+        if (a > 0.01f)
         {
             using var path = TabPath(r, Gfx.Rad(10f * Sc), Theme.Glass ? 0f : 7f * Sc);
-            using var fill = new SolidBrush(Theme.TabActive);
+            using var fill = new SolidBrush(AnimClock.Fade(Theme.TabActive, a * alpha));
             g.FillPath(fill, path);
 
             // cienka linia w kolorze akcentu u góry – aktywna karta jest wyraźnie widoczna w każdym motywie
-            using var mark = new Pen(Theme.Accent, 2.2f * Sc) { StartCap = LineCap.Round, EndCap = LineCap.Round };
-            g.DrawLine(mark, r.X + 14f * Sc, r.Y + 1.8f * Sc, r.Right - 14f * Sc, r.Y + 1.8f * Sc);
+            if (r.Width > 36f * Sc)
+            {
+                using var mark = new Pen(AnimClock.Fade(Theme.Accent, a * alpha), 2.2f * Sc)
+                { StartCap = LineCap.Round, EndCap = LineCap.Round };
+                g.DrawLine(mark, r.X + 14f * Sc, r.Y + 1.8f * Sc, r.Right - 14f * Sc, r.Y + 1.8f * Sc);
+            }
         }
-        else if (hover)
+        if (h > 0.01f)
         {
             var hr = new RectangleF(r.X, r.Y, r.Width, r.Height - 6f * Sc);
             using var path = Gfx.Round(hr, Gfx.Rad(9f * Sc));
-            using var fill = new SolidBrush(Theme.TabHover);
+            using var fill = new SolidBrush(AnimClock.Fade(Theme.TabHover, h * alpha));
             g.FillPath(fill, path);
         }
-        else if (i < _items.Count - 1 && i + 1 != _selected && i + 1 != _hover)
+        if (a < 0.05f && h < 0.05f && separatorAfter)
         {
             // cienka kreska między sąsiednimi kartami nieaktywnymi
             var lx = r.Right + 1f * Sc;
-            using var pen = new Pen(Color.FromArgb(120, Theme.Separator), 1f);
+            using var pen = new Pen(AnimClock.Fade(Color.FromArgb(120, Theme.Separator), alpha), 1f);
             g.DrawLine(pen, lx, content.Y + 8f * Sc, lx, content.Bottom - 8f * Sc);
         }
+
         var x = r.X + 12f * Sc;
         var s = 16f * Sc;
         var icon = new RectangleF(x, content.Y + (content.Height - s) / 2f, s, s);
-        if (item.Loading)
+        if (r.Width > 30f * Sc)
         {
-            using var pen = new Pen(Theme.Accent, 2f * Sc) { StartCap = LineCap.Round, EndCap = LineCap.Round };
-            g.DrawArc(pen, icon.X + 2f * Sc, icon.Y + 2f * Sc, s - 4f * Sc, s - 4f * Sc, _angle, 100);
+            if (item.Loading)
+            {
+                using var pen = new Pen(AnimClock.Fade(Theme.Accent, alpha), 2f * Sc)
+                { StartCap = LineCap.Round, EndCap = LineCap.Round };
+                g.DrawArc(pen, icon.X + 2f * Sc, icon.Y + 2f * Sc, s - 4f * Sc, s - 4f * Sc, _angle, 100);
+            }
+            else if (item.Icon != null)
+            {
+                DrawImageAlpha(g, item.Icon, icon, alpha);
+            }
+            else
+            {
+                using var pen = new Pen(AnimClock.Fade(Theme.TextDim, alpha), 1.4f * Sc);
+                var c = RectangleF.Inflate(icon, -2f * Sc, -2f * Sc);
+                g.DrawEllipse(pen, c);
+                g.DrawLine(pen, c.X, c.Y + c.Height / 2f, c.Right, c.Y + c.Height / 2f);
+            }
         }
-        else if (item.Icon != null)
-        {
-            g.DrawImage(item.Icon, icon);
-        }
-        else
-        {
-            using var pen = new Pen(Theme.TextDim, 1.4f * Sc);
-            var c = RectangleF.Inflate(icon, -2f * Sc, -2f * Sc);
-            g.DrawEllipse(pen, c);
-            g.DrawLine(pen, c.X, c.Y + c.Height / 2f, c.Right, c.Y + c.Height / 2f);
-        }
-        var showClose = selected || hover;
+
+        var closeAmount = Math.Max(a, item.HoverT);
+        var showClose = closeAmount > 0.05f && r.Width > 70f * Sc;
         var textLeft = x + s + 8f * Sc;
         var textRight = r.Right - 8f * Sc - (showClose ? 20f * Sc : 0f);
         if (textRight - textLeft > 10f * Sc)
         {
-            using var tb = new SolidBrush(selected ? Theme.Text : Theme.TextDim);
+            using var tb = new SolidBrush(AnimClock.Fade(Mix(Theme.TextDim, Theme.Text, a), alpha));
             g.DrawString(item.Title, Font, tb,
                 new RectangleF(textLeft, content.Y, textRight - textLeft, content.Height), Gfx.LeftFmt);
         }
+
         if (showClose)
         {
             var cr = CloseRect(content);
-            if (hover && _hoverClose)
+            if (_hoverClose && item == _hoverItem)
             {
-                using var b = new SolidBrush(Theme.ButtonHover);
+                using var b = new SolidBrush(AnimClock.Fade(Theme.ButtonHover, alpha));
                 g.FillEllipse(b, cr);
             }
             Icons.Draw(g, IconKind.Close, RectangleF.Inflate(cr, -3.5f * Sc, -3.5f * Sc),
-                selected ? Theme.Text : Theme.TextDim);
+                AnimClock.Fade(Mix(Theme.TextDim, Theme.Text, a), closeAmount * alpha));
         }
     }
+
     // ---------- mysz ----------
+
     protected override void OnMouseMove(MouseEventArgs e)
     {
         base.OnMouseMove(e);
         var idx = HitTab(e.Location, out var onClose);
-        var plus = _items.Count > 0 && PlusRect().Contains(e.Location);
-        if (idx != _hover || onClose != _hoverClose || plus != _hoverPlus)
+        var item = idx >= 0 ? _items[idx] : null;
+        var plus = PlusRect().Contains(e.Location);
+        var caption = CaptionAt(e.Location);
+        if (item != _hoverItem || onClose != _hoverClose || plus != _hoverPlus || caption != _hoverCaption)
         {
-            _hover = idx;
+            _hoverItem = item;
             _hoverClose = onClose;
             _hoverPlus = plus;
+            _hoverCaption = caption;
+            AnimClock.Request(this);
             Invalidate();
         }
     }
+
     protected override void OnMouseLeave(EventArgs e)
     {
         base.OnMouseLeave(e);
-        _hover = -1;
+        _hoverItem = null;
         _hoverClose = false;
         _hoverPlus = false;
+        _hoverCaption = -1;
+        AnimClock.Request(this);
         Invalidate();
     }
+
     protected override void OnMouseDown(MouseEventArgs e)
     {
         base.OnMouseDown(e);
         var idx = HitTab(e.Location, out var onClose);
         if (e.Button == MouseButtons.Left)
         {
-            if (idx >= 0)
+            var caption = CaptionAt(e.Location);
+            if (caption >= 0)
+            {
+                _pressedCaption = caption;
+            }
+            else if (idx >= 0)
             {
                 if (onClose) TabCloseRequested?.Invoke(idx);
                 else TabSelected?.Invoke(idx);
             }
-            else if (_items.Count > 0 && PlusRect().Contains(e.Location))
+            else if (PlusRect().Contains(e.Location))
             {
                 NewTabRequested?.Invoke();
             }
@@ -652,15 +928,18 @@ internal sealed class TabStrip : ChromeControl
             TabContext?.Invoke(idx, PointToScreen(e.Location));
         }
     }
-    protected override void OnMouseDoubleClick(MouseEventArgs e)
+
+    protected override void OnMouseUp(MouseEventArgs e)
     {
-        base.OnMouseDoubleClick(e);
+        base.OnMouseUp(e);
         if (e.Button != MouseButtons.Left) return;
-        var idx = HitTab(e.Location, out _);
-        if (idx < 0 && !(_items.Count > 0 && PlusRect().Contains(e.Location)))
-            NewTabRequested?.Invoke();
+        var pressed = _pressedCaption;
+        _pressedCaption = -1;
+        if (pressed >= 0 && CaptionAt(e.Location) == pressed)
+            CaptionClicked?.Invoke((CaptionButton)pressed);
     }
 }
+
 /// <summary>Pasek zakładek: półokrągłe „pigułki”, a nadmiar trafia do menu »</summary>
 internal sealed class BookmarkBar : ChromeControl
 {

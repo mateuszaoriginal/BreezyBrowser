@@ -1,44 +1,44 @@
 <!doctype html>
-<html lang="pl" data-wall="%%WALL%%" data-tone="%%TONE%%">
+<html lang="pl" data-wall="%%WALL%%" data-tone="%%TONE%%" data-anim="%%ANIM%%">
 <head>
 <meta charset="utf-8">
 <title>Nowa karta</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
 /* Wartości wstawia program: zaokrąglenia, własne zdjęcie, kolor akcentu */
-:root{--rs:%%RS%%;--rt:%%RT%%;--rc:%%RC%%;%%PHOTOVAR%%}
+:root{--rs:%%RS%%;--rt:%%RT%%;--rc:%%RC%%;--rk:%%RK%%;%%PHOTOVAR%%}
 
-/* ---- Tapety: statyczne gradienty, bez animacji ---- */
-html[data-wall="breezy"]{--base:linear-gradient(165deg,#031219 0%,#06232e 34%,#083344 60%,#0a2a52 100%);
-  --aur1:rgba(20,150,140,.34);--aur2:rgba(37,99,235,.26);--aur3:rgba(16,120,110,.24);--streak:rgba(150,225,220,.20);
-  --accent:#3fbfae;--btnfg:#04201d;--ring:rgba(63,191,174,.32)}
-html[data-wall="zmierzch"]{--base:linear-gradient(165deg,#0d1030 0%,#1a1745 38%,#2b1d54 66%,#3a2250 100%);
-  --aur1:rgba(99,102,241,.30);--aur2:rgba(168,85,247,.22);--aur3:rgba(236,120,150,.14);--streak:rgba(200,190,255,.18);
+/* ---- Tapety: gradienty (ciemne tapety mają łuk u dołu) ---- */
+html[data-wall="breezy"]{--base:linear-gradient(172deg,#040b1d 0%,#081a3a 46%,#0b2a5b 100%);
+  --aur1:rgba(37,99,235,.30);--aur2:rgba(56,130,246,.20);--aur3:rgba(30,70,160,.30);--streak:rgba(160,205,255,.34);
+  --accent:#4da6ff;--btnfg:#04122b;--ring:rgba(77,166,255,.32)}
+html[data-wall="zmierzch"]{--base:linear-gradient(172deg,#0d1030 0%,#1a1745 38%,#2b1d54 66%,#3a2250 100%);
+  --aur1:rgba(99,102,241,.30);--aur2:rgba(168,85,247,.22);--aur3:rgba(236,120,150,.14);--streak:rgba(200,190,255,.30);
   --accent:#9a8cf0;--btnfg:#120f33;--ring:rgba(154,140,240,.32)}
-html[data-wall="las"]{--base:linear-gradient(165deg,#04140e 0%,#0a2a1c 38%,#0f3a2a 64%,#0b2f3a 100%);
-  --aur1:rgba(34,160,110,.30);--aur2:rgba(20,130,140,.24);--aur3:rgba(120,190,90,.14);--streak:rgba(170,235,200,.18);
+html[data-wall="las"]{--base:linear-gradient(172deg,#04140e 0%,#0a2a1c 38%,#0f3a2a 64%,#0b2f3a 100%);
+  --aur1:rgba(34,160,110,.30);--aur2:rgba(20,130,140,.24);--aur3:rgba(120,190,90,.14);--streak:rgba(170,235,200,.30);
   --accent:#58c48f;--btnfg:#04150d;--ring:rgba(88,196,143,.32)}
-html[data-wall="grafit"]{--base:linear-gradient(165deg,#0f1114 0%,#181b20 45%,#1f2329 100%);
-  --aur1:rgba(70,110,150,.22);--aur2:rgba(60,140,150,.16);--aur3:rgba(90,100,130,.16);--streak:rgba(190,205,225,.14);
+html[data-wall="grafit"]{--base:linear-gradient(172deg,#0f1114 0%,#181b20 45%,#1f2329 100%);
+  --aur1:rgba(70,110,150,.22);--aur2:rgba(60,140,150,.16);--aur3:rgba(90,100,130,.16);--streak:rgba(190,205,225,.26);
   --accent:#6fb3d6;--btnfg:#07131b;--ring:rgba(111,179,214,.30)}
-html[data-wall="poranek"]{--base:linear-gradient(165deg,#bfe3fb 0%,#e6f4ff 48%,#ffffff 100%);
-  --aur1:rgba(125,211,252,.55);--aur2:rgba(45,212,191,.28);--aur3:rgba(186,230,253,.60);--streak:rgba(8,145,209,.40);
+html[data-wall="poranek"]{--base:linear-gradient(172deg,#bfe3fb 0%,#e6f4ff 48%,#ffffff 100%);
+  --aur1:rgba(125,211,252,.55);--aur2:rgba(45,212,191,.28);--aur3:rgba(186,230,253,.60);--streak:rgba(8,145,209,.42);
   --accent:#0891d1;--btnfg:#ffffff;--ring:rgba(8,145,209,.28)}
 html[data-wall="photo"]{--base:linear-gradient(rgba(3,10,14,.40),rgba(3,10,14,.40)),var(--photo) center/cover no-repeat;
   --aur1:transparent;--aur2:transparent;--aur3:transparent;--streak:transparent;
   --accent:#5fd0c0;--btnfg:#04201d;--ring:rgba(95,208,192,.32)}
 
 /* ---- Kolory tekstu zależne od tapety (ciemna / jasna) ---- */
-html[data-tone="dark"]{--text:#e9f1f3;--dim:#a2b6bd;--card:rgba(255,255,255,.07);--cardb:rgba(255,255,255,.14);
-  --input:rgba(255,255,255,.08);color-scheme:dark}
+html[data-tone="dark"]{--text:#e9f1f8;--dim:#9db0c6;--card:rgba(255,255,255,.07);--cardb:rgba(255,255,255,.13);
+  --input:rgba(255,255,255,.08);--arc:linear-gradient(180deg,rgba(3,9,24,.50),rgba(2,6,16,.82));--arcline:rgba(150,190,255,.16);color-scheme:dark}
 html[data-tone="light"]{--text:#0b2540;--dim:#4d6a85;--card:rgba(255,255,255,.66);--cardb:rgba(11,37,64,.12);
-  --input:rgba(255,255,255,.92);color-scheme:light}
+  --input:rgba(255,255,255,.92);--arc:linear-gradient(180deg,rgba(10,70,130,.07),rgba(10,70,130,.14));--arcline:rgba(8,100,170,.14);color-scheme:light}
 
 /* Własny kolor akcentu z Ustawień (pusty = kolor tapety) */
 html[data-tone]{%%ACCENTCSS%%}
 
 *{box-sizing:border-box}
-html{background:var(--base);background-color:#06232e;background-attachment:fixed;scroll-behavior:smooth}
+html{background:var(--base);background-color:#06132b;background-attachment:fixed}
 html,body{margin:0}
 body{font-family:"Segoe UI",system-ui,sans-serif;color:var(--text);overflow-x:hidden}
 .hide{display:none!important}
@@ -48,33 +48,39 @@ body{font-family:"Segoe UI",system-ui,sans-serif;color:var(--text);overflow-x:hi
 ::-webkit-scrollbar-track{background:transparent}
 ::-webkit-scrollbar-thumb{background:var(--cardb);border-radius:10px;border:2px solid transparent;background-clip:content-box}
 
-/* Tapeta: zorza z trzech miękkich plam i kilka delikatnych smug (statycznie) */
+/* Tło: miękka zorza, ciemniejszy łuk u dołu i kilka cienkich smug wiatru */
 .sky{position:fixed;inset:0;overflow:hidden;z-index:0;pointer-events:none}
 .sky::before{content:"";position:absolute;inset:0;
   background:radial-gradient(70% 38% at 22% 14%,var(--aur1),transparent 72%),
              radial-gradient(60% 34% at 80% 24%,var(--aur2),transparent 74%),
              radial-gradient(80% 40% at 50% 98%,var(--aur3),transparent 70%)}
-.sky::after{content:"";position:absolute;inset:0;opacity:.8;
-  background:linear-gradient(90deg,transparent,var(--streak),transparent) 4% 15%/36% 2px no-repeat,
-             linear-gradient(90deg,transparent,var(--streak),transparent) 58% 24%/28% 2px no-repeat,
-             linear-gradient(90deg,transparent,var(--streak),transparent) 12% 41%/22% 2px no-repeat,
-             linear-gradient(90deg,transparent,var(--streak),transparent) 66% 57%/30% 2px no-repeat,
-             linear-gradient(90deg,transparent,var(--streak),transparent) 8% 73%/34% 2px no-repeat,
-             linear-gradient(90deg,transparent,var(--streak),transparent) 54% 88%/24% 2px no-repeat}
+.arc{position:absolute;left:50%;bottom:-46vh;width:170vw;height:82vh;margin-left:-85vw;
+  border-radius:50% 50% 0 0 / 100% 100% 0 0;background:var(--arc);border-top:1px solid var(--arcline)}
+html[data-wall="photo"] .arc{display:none}
+
+/* Smugi wiatru: tylko transform (animacja na GPU), 7 cienkich elementów */
+.w{position:absolute;left:0;top:var(--y);width:var(--w);height:2px;border-radius:2px;opacity:var(--o);
+  background:linear-gradient(90deg,transparent,var(--streak),transparent);
+  transform:translate3d(var(--sx),0,0);will-change:auto}
+/* ~20 klatek/s (steps) zamiast 60: ruch jest bardzo wolny, a procesor pracuje kilka razy mniej */
+html[data-anim="on"] .w{will-change:transform;animation:drift var(--d) steps(var(--n)) var(--dl) infinite}
+html.paused .w{animation-play-state:paused}
+@keyframes drift{from{transform:translate3d(-48vw,0,0)}to{transform:translate3d(112vw,0,0)}}
+@media (prefers-reduced-motion:reduce){html .w{animation:none!important;will-change:auto;transform:translate3d(var(--sx),0,0)}}
 
 main{position:relative;z-index:1}
 
 /* Pierwszy ekran: wszystko na środku */
 .hero{position:relative;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;
   text-align:center;padding:40px 24px 96px}
-.logo{width:68px;height:68px;filter:drop-shadow(0 10px 22px rgba(6,182,212,.30))}
-#greet{margin-top:12px;font-size:22px;font-weight:600;letter-spacing:.2px}
-#time{font-size:84px;font-weight:300;line-height:1;margin-top:14px}
+.logo{width:112px;height:112px;filter:drop-shadow(0 12px 28px rgba(37,99,235,.38))}
+#title{margin:14px 0 0;font-size:30px;font-weight:700;letter-spacing:.4px}
+#time{font-size:76px;font-weight:300;line-height:1;margin-top:16px}
 #date{color:var(--dim);margin:8px 0 28px}
 #date::first-letter{text-transform:uppercase}
 
 /* Duży pasek wyszukiwania: Enter wysyła (adres otwiera stronę, tekst jest szukany) */
-form{width:min(640px,100%);margin:0 auto}
+form{width:min(660px,100%);margin:0 auto}
 .sb{display:flex;align-items:center;gap:12px;height:56px;padding:0 24px;background:var(--input);
   border:1px solid var(--cardb);border-radius:var(--rs);transition:box-shadow .18s ease,border-color .18s ease}
 .sb:hover{border-color:var(--accent)}
@@ -83,16 +89,16 @@ form{width:min(640px,100%);margin:0 auto}
 input{flex:1;min-width:0;height:100%;padding:0;background:transparent;border:0;outline:0;color:var(--text);font:inherit;font-size:17px}
 input::placeholder{color:var(--dim)}
 
-/* Skróty (z zakładek) */
-.tiles{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;max-width:640px;margin:24px auto 0}
-.tile{display:flex;align-items:center;gap:8px;max-width:180px;border:1px solid var(--cardb);background:var(--card);
-  color:var(--text);border-radius:var(--rt);padding:6px 14px 6px 7px;font:inherit;font-size:13px;cursor:pointer;
-  transition:transform .15s ease,border-color .15s ease}
-.tile:hover{transform:translateY(-2px);border-color:var(--accent)}
-.tile .ico{flex:none;width:22px;height:22px;border-radius:50%;background:var(--accent);color:var(--btnfg);
-  display:grid;place-items:center;font-size:12px;font-weight:700}
-.tile .lbl{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.hint{color:var(--dim);font-size:13px;margin:0;opacity:.85}
+/* Kafelki z zakładek: równa siatka, zaokrąglone, lekko przezroczyste */
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,112px);justify-content:center;gap:14px;max-width:760px;margin:30px auto 0}
+.tile{display:flex;flex-direction:column;align-items:center;gap:9px;width:112px;padding:14px 8px 12px;border:1px solid var(--cardb);
+  background:var(--card);color:var(--text);border-radius:var(--rk);font:inherit;font-size:13px;cursor:pointer;
+  transition:transform .15s ease,border-color .15s ease,background-color .15s ease}
+.tile:hover{transform:translateY(-3px);border-color:var(--accent);background:var(--cardb)}
+.tile .ico{width:42px;height:42px;border-radius:50%;background:var(--accent);color:var(--btnfg);
+  display:grid;place-items:center;font-size:18px;font-weight:700}
+.tile .lbl{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hint{grid-column:1/-1;color:var(--dim);font-size:13px;margin:0;opacity:.85}
 
 /* Przycisk przewijania do pogody i kalendarza */
 .more{position:absolute;left:50%;bottom:26px;transform:translateX(-50%);width:40px;height:40px;border-radius:50%;
@@ -121,14 +127,23 @@ input::placeholder{color:var(--dim)}
 .day{padding:6px 0;border-radius:50%}
 .today{background:var(--accent);color:var(--btnfg);font-weight:700}
 footer{position:relative;z-index:1;text-align:center;font-size:11px;color:var(--dim);opacity:.7;padding:8px 0 16px}
-@media (max-width:760px){.widgets{grid-template-columns:1fr}#time{font-size:64px}}
+@media (max-width:760px){.widgets{grid-template-columns:1fr}#time{font-size:60px}}
 </style>
 </head>
 <body>
-<div class="sky"></div>
+<div class="sky">
+  <div class="arc"></div>
+  <span class="w" style="--n:1240;--y:12%;--w:34vw;--o:.55;--sx:8vw;--d:62s;--dl:-6s"></span>
+  <span class="w" style="--n:1560;--y:24%;--w:26vw;--o:.40;--sx:62vw;--d:78s;--dl:-41s"></span>
+  <span class="w" style="--n:1400;--y:37%;--w:40vw;--o:.45;--sx:22vw;--d:70s;--dl:-23s"></span>
+  <span class="w" style="--n:1800;--y:50%;--w:24vw;--o:.35;--sx:70vw;--d:90s;--dl:-60s"></span>
+  <span class="w" style="--n:1320;--y:63%;--w:36vw;--o:.45;--sx:12vw;--d:66s;--dl:-12s"></span>
+  <span class="w" style="--n:1680;--y:76%;--w:28vw;--o:.38;--sx:50vw;--d:84s;--dl:-33s"></span>
+  <span class="w" style="--n:1480;--y:88%;--w:32vw;--o:.30;--sx:30vw;--d:74s;--dl:-50s"></span>
+</div>
 <main>
   <section class="hero">
-    <svg class="logo" viewBox="0 0 256 256" xmlns="http://www.w3.org/2000/svg">
+    <svg class="logo" viewBox="0 0 256 256" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
       <defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2563eb"/><stop offset="1" stop-color="#06b6d4"/></linearGradient></defs>
       <rect width="256" height="256" rx="58" fill="url(#g)"/>
       <g transform="translate(0,12)" fill="none" stroke="#fff" stroke-width="14" stroke-linecap="round">
@@ -137,7 +152,7 @@ footer{position:relative;z-index:1;text-align:center;font-size:11px;color:var(--
         <path d="M60 196 H120 A18 18 0 1 0 102 178"/>
       </g>
     </svg>
-    <div id="greet"></div>
+    <h1 id="title">%%NAME%%</h1>
     <div id="time">--:--</div>
     <div id="date"></div>
     <form id="f" class="%%SEARCHCLASS%%" autocomplete="off">
@@ -162,18 +177,26 @@ footer{position:relative;z-index:1;text-align:center;font-size:11px;color:var(--
 <footer>%%NAME%% %%VERSION%%</footer>
 <script>
 (function(){
-var CITY=%%CITY%%, LINKS=%%LINKS%%, PROFILE=%%PROFILE%%, H12=%%H12%%;
+var CITY=%%CITY%%, LINKS=%%LINKS%%, H12=%%H12%%, TOKEN="%%TOKEN%%";
 function $(id){return document.getElementById(id)}
 function pad(n){return n<10?'0'+n:''+n}
 function esc(s){return String(s).replace(/[<>&"]/g,'')}
 function send(m){try{window.chrome.webview.postMessage(m)}catch(e){}}
 function store(k,v){try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch(e){}return null}
 
-/* Zegar: odświeżany raz na minutę, równo ze zmianą minuty */
+/* Animacja wiatru: stoi, gdy karta jest nieaktywna (hidden) albo okno zminimalizowane (komunikat z programu) */
+var hostOff=false;
+function syncAnim(){document.documentElement.classList.toggle('paused',hostOff||document.hidden)}
+document.addEventListener('visibilitychange',syncAnim);
+try{window.chrome.webview.addEventListener('message',function(e){
+  if(e.data==='anim:off')hostOff=true;else if(e.data==='anim:on')hostOff=false;
+  syncAnim();
+})}catch(e){}
+syncAnim();
+
+/* Zegar: odświeżany raz na minutę, równo ze zmianą minuty (nie działa, gdy karta jest ukryta) */
 function tick(){
   var d=new Date(),h=d.getHours();
-  var g=h<5?'Dobranoc':(h<18?'Dzień dobry':'Dobry wieczór');
-  $('greet').textContent=g+(PROFILE?', '+PROFILE:'');
   $('time').textContent=H12?d.toLocaleTimeString('pl-PL',{hour:'numeric',minute:'2-digit',hour12:true}):pad(h)+':'+pad(d.getMinutes());
   $('date').textContent=d.toLocaleDateString('pl-PL',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
 }
@@ -184,7 +207,7 @@ loop();
 $('f').addEventListener('submit',function(e){
   e.preventDefault();
   var v=$('q').value.trim();
-  if(v)send('go:'+v);
+  if(v)send('go:'+TOKEN+':'+v);
 });
 $('more').onclick=function(){$('widgets').scrollIntoView({behavior:'smooth',block:'center'})};
 
@@ -195,7 +218,7 @@ if(LINKS.length){
     var i=document.createElement('span');i.className='ico';i.textContent=(l.t||'?').trim().charAt(0).toUpperCase();
     var t=document.createElement('span');t.className='lbl';t.textContent=l.t;
     b.appendChild(i);b.appendChild(t);
-    b.addEventListener('click',function(){send('go:'+l.u)});
+    b.addEventListener('click',function(){send('go:'+TOKEN+':'+l.u)});
     $('tiles').appendChild(b);
   });
 }else{

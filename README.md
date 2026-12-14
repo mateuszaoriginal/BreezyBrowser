@@ -4,19 +4,21 @@ Prosta przeglądarka na laptopa z Windows, oparta na silniku **Chromium** (Micro
 
 ![Breezy Browser](logo.png)
 
-Wersja **1.1.0** dotyczy głównie wyglądu: strony startowej, pasków i ustawień. Wydana stabilna wersja to 1.0.1 (wtedy program nazywał się Wind Browser).
+Wersje 1.1.x dotyczą głównie wyglądu: strony startowej, pasków i ustawień. **1.1.1** dodaje ustawienia w osobnej karcie, pasek kart w miejscu paska tytułu, animacje, motyw Breezy i naprawę wyszukiwarki na stronie startowej. Wydana stabilna wersja z czasów Wind Browser to 1.0.1.
 
 ## Co potrafi
 
-- karty (zaokrąglone, aktywna wyraźnie wyróżniona) i pasek adresu z ikoną bezpieczeństwa oraz przyciskiem wyszukiwania; Enter: adres (np. `wp.pl`, `https://...`) otwiera stronę, zwykły tekst jest szukany w wybranej wyszukiwarce,
-- pasek zakładek (można go wyłączyć), historia, własna lista pobierania, blokowanie reklam i trackerów, menu „⋯” z najczęstszymi opcjami,
-- motywy: Wietrzny (domyślny), Jasny, Ciemny, Systemowy i Szkło,
-- strona startowa (`start.html`): statyczna tapeta, duży pasek wyszukiwania, zegar, skróty z zakładek, pogoda i kalendarz,
+- karty na samej górze okna (zaokrąglone, z płynnymi animacjami, przyciski okna po prawej, okno przeciągasz za puste miejsce na pasku) i pasek adresu z ikoną bezpieczeństwa oraz przyciskiem wyszukiwania; Enter: adres (np. `wp.pl`, `https://...`) otwiera stronę, zwykły tekst jest szukany w wybranej wyszukiwarce,
+- pasek zakładek (można go wyłączyć), historia, własna lista pobierania, blokowanie reklam i trackerów, menu „⋯” i menu prawego przycisku w stylu Breezy,
+- motywy: Breezy (domyślny, granatowy), Wietrzny, Jasny, Ciemny, Systemowy i Szkło,
+- strona startowa (`start.html`): granatowa tapeta z łukiem i delikatnym ruchem wiatru (można wyłączyć), duży pasek wyszukiwania, zegar, skróty z zakładek, pogoda i kalendarz,
 - profile (osobne zakładki, historia, hasła i ciasteczka), tłumaczenie stron, PDF-y w wbudowanej przeglądarce.
 
 ## Ustawienia (Ctrl+,)
 
-- **Wygląd:** motyw, tapeta (Breezy, Zmierzch, Las, Grafit, Poranek albo własne zdjęcie z dysku), kolor akcentu, zaokrąglenie rogów.
+Ustawienia otwierają się w nowej karcie „Ustawienia” (jak w Brave). To jedna długa strona z listą działów po lewej. Zmiany zapisują się i działają od razu, a przycisk „Przywróć domyślne” cofa wszystko. Plik `settings.html` jest wkompilowany w program.
+
+- **Wygląd:** motyw, tapeta (Breezy, Zmierzch, Las, Grafit, Poranek albo własne zdjęcie z dysku), animowane tło, kolor akcentu, zaokrąglenie rogów.
 - **Start:** pokaż/ukryj pole wyszukiwania, strona startowa, miasto do pogody, format zegara.
 - **Wyszukiwanie:** Google (domyślnie), Bing, DuckDuckGo, Brave albo własny adres z `{query}`.
 - **Karty i pasek:** pasek zakładek, położenie przycisku profilu (prawa lub lewa strona).
@@ -47,6 +49,8 @@ dotnet run --project WindBrowser.csproj
 
 ## Gdzie są dane
 
-Dane leżą w `%AppData%\BreezyBrowser`, a każdy profil w osobnym folderze `Profiles\<nazwa>` (tam jest też `settings.json` z ustawieniami tego profilu). Przy pierwszym uruchomieniu 1.1.0 dane z `%AppData%\WindBrowser` (wersja 1.0.x) są kopiowane do nowego folderu; stary folder zostaje bez zmian jako kopia zapasowa.
+Dane leżą w `%AppData%\BreezyBrowser`, a każdy profil w osobnym folderze `Profiles\<nazwa>` (tam jest też `settings.json` z ustawieniami tego profilu). Przy pierwszym uruchomieniu wersji 1.1.x dane z `%AppData%\WindBrowser` (wersja 1.0.x) są kopiowane do nowego folderu; stary folder zostaje bez zmian jako kopia zapasowa.
 
-Nazwy plików projektu (`WindBrowser.csproj`, `WindBrowser.iss`, przestrzeń nazw `WindBrowser`) zostały celowo bez zmian. Plik `start.html` jest wkompilowany w program, więc nie trzeba go dołączać do `BreezyBrowser.exe`.
+Nazwy plików projektu (`WindBrowser.csproj`, `WindBrowser.iss`, przestrzeń nazw `WindBrowser`) zostały celowo bez zmian. Pliki `start.html` i `settings.html` są wkompilowane w program, więc nie trzeba ich dołączać do `BreezyBrowser.exe`.
+
+Instalator usuwa przy okazji stare skróty „Wind Browser” z pulpitu i menu Start.
