@@ -4,6 +4,9 @@ internal sealed class Bookmark
 {
     public string Title { get; set; } = "";
     public string Url { get; set; } = "";
+
+    /// <summary>Folder zakładki; pusty = bezpośrednio na pasku. Stare pliki bez tego pola działają bez zmian.</summary>
+    public string Folder { get; set; } = "";
 }
 
 internal sealed class HistoryEntry
@@ -51,6 +54,43 @@ internal sealed class BookmarkStore
         bookmark.Title = title.Trim();
         Save();
     }
+
+    /// <summary>Zmienia nazwę i adres zakładki.</summary>
+    public void Update(Bookmark bookmark, string title, string url)
+    {
+        if (!string.IsNullOrWhiteSpace(title)) bookmark.Title = title.Trim();
+        if (!string.IsNullOrWhiteSpace(url)) bookmark.Url = url.Trim();
+        Save();
+    }
+
+    public void SetFolder(Bookmark bookmark, string folder)
+    {
+        bookmark.Folder = folder.Trim();
+        Save();
+    }
+
+    /// <summary>Przesuwa zakładkę przed inną (kolejność na pasku); before == null oznacza koniec listy.</summary>
+    public void MoveBefore(Bookmark moved, Bookmark? before)
+    {
+        if (moved == before) return;
+        Items.Remove(moved);
+        var index = before == null ? Items.Count : Items.IndexOf(before);
+        Items.Insert(index < 0 ? Items.Count : index, moved);
+        Save();
+    }
+
+    public void Add(string title, string url, string folder)
+    {
+        if (Contains(url)) return;
+        Items.Add(new Bookmark { Title = title.Trim(), Url = url, Folder = folder.Trim() });
+        Save();
+    }
+
+    /// <summary>Nazwy folderów używane przez zakładki (bez „Inne zakładki”).</summary>
+    public List<string> Folders() =>
+        Items.Select(b => b.Folder).Where(f => f.Length > 0 && f != OtherFolder).Distinct().OrderBy(f => f).ToList();
+
+    public const string OtherFolder = "Inne zakładki";
 
     private void Save()
     {

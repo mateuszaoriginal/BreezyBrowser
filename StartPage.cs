@@ -92,13 +92,14 @@ internal static class StartPage
         }
     }
 
-    public static string Build(AppSettings settings, BookmarkStore bookmarks)
+    public static string Build(AppSettings settings, TileStore tiles, Theme theme)
     {
-        var wall = settings.Wallpaper;
+        // „auto” = tapeta dobrana do motywu; wybrana ręcznie tapeta zostaje niezależnie od motywu
+        var wall = settings.Wallpaper == "auto" ? theme.Wallpaper : settings.Wallpaper;
         var photo = wall == "photo" ? WallpaperFile() : null;
-        if (wall == "photo" && photo == null) wall = "breezy"; // zdjęcie zniknęło – wracamy do domyślnej tapety
+        if (wall == "photo" && photo == null) wall = theme.Wallpaper; // zdjęcie zniknęło – wracamy do tapety motywu
 
-        var tone = wall == "poranek" ? "light" : "dark";
+        var tone = wall is "poranek" or "niebo" or "jasny" ? "light" : "dark";
 
         var photoVar = "--photo:none";
         if (photo != null)
@@ -115,17 +116,19 @@ internal static class StartPage
             _ => ("999px", "999px", "22px", "22px"),
         };
 
-        var accentCss = "";
-        if (AppSettings.TryParseHex(settings.AccentColor, out var accent))
-        {
-            var hex = AppSettings.ToHex(accent);
-            var luminance = (0.299 * accent.R + 0.587 * accent.G + 0.114 * accent.B) / 255.0;
-            var onAccent = luminance > 0.6 ? "#0b1a24" : "#ffffff";
-            accentCss = $"--accent:{hex};--btnfg:{onAccent};--ring:rgba({accent.R},{accent.G},{accent.B},.32)";
-        }
+        // kolor akcentu: własny z Ustawień albo kolor motywu
+        var accent = AppSettings.TryParseHex(settings.AccentColor, out var custom) ? custom : theme.Accent;
+        var luminance = (0.299 * accent.R + 0.587 * accent.G + 0.114 * accent.B) / 255.0;
+        var onAccent = luminance > 0.58 ? "#06242c" : "#ffffff";
+        var accentCss = $"--accent:{AppSettings.ToHex(accent)};--btnfg:{onAccent};--ring:rgba({accent.R},{accent.G},{accent.B},.34)";
 
         var links = JsonSerializer.Serialize(
-            bookmarks.Items.Take(8).Select(b => new { t = string.IsNullOrWhiteSpace(b.Title) ? b.Url : b.Title, u = b.Url }));
+            tiles.Items.Select(t => new
+            {
+                t = string.IsNullOrWhiteSpace(t.Title) ? t.Url : t.Title,
+                u = t.Url,
+                i = IconCache.PageUrl(t.Url),
+            }));
 
         return LoadTemplate()
             .Replace("%%WALL%%", photo != null ? "photo" : wall)

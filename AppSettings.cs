@@ -22,13 +22,19 @@ internal sealed class AppSettings
         ["Brave"] = "https://search.brave.com/search?q=",
     };
 
-    private static readonly string[] WallpaperIds = { "breezy", "zmierzch", "las", "grafit", "poranek", "photo" };
+    private static readonly string[] WallpaperIds = { "auto", "breezy", "niebo", "zmierzch", "las", "grafit", "poranek", "photo" };
 
     // ---- Wygląd ----
     public string Theme { get; set; } = "Breezy";
 
-    /// <summary>Tapeta strony startowej: breezy, zmierzch, las, grafit, poranek albo photo (własne zdjęcie).</summary>
-    public string Wallpaper { get; set; } = "breezy";
+    /// <summary>
+    /// Tapeta strony startowej: auto (zgodna z motywem), breezy, niebo, zmierzch, las, grafit, poranek
+    /// albo photo (własne zdjęcie).
+    /// </summary>
+    public string Wallpaper { get; set; } = "auto";
+
+    /// <summary>Znacznik jednorazowej zmiany 1.1.2: dawna domyślna tapeta „breezy” zmienia się na „Zgodna z motywem”.</summary>
+    public bool WallpaperAutoApplied { get; set; }
 
     /// <summary>Kolor akcentu w formacie #RRGGBB; puste = kolor motywu.</summary>
     public string AccentColor { get; set; } = "";
@@ -129,7 +135,13 @@ internal sealed class AppSettings
             BreezyThemeApplied = true;
         }
 
-        if (!WallpaperIds.Contains(Wallpaper)) Wallpaper = "breezy";
+        if (!WallpaperAutoApplied)
+        {
+            if (Wallpaper == "breezy") Wallpaper = "auto";
+            WallpaperAutoApplied = true;
+        }
+
+        if (!WallpaperIds.Contains(Wallpaper)) Wallpaper = "auto";
         if (CornerRadius != "small" && CornerRadius != "medium" && CornerRadius != "full") CornerRadius = "full";
         if (ProfileButtonSide != "left" && ProfileButtonSide != "right") ProfileButtonSide = "right";
         if (AccentColor.Length > 0 && !TryParseHex(AccentColor, out _)) AccentColor = "";
@@ -149,5 +161,6 @@ internal sealed class AppSettings
                 p.SetValue(this, p.GetValue(defaults));
         }
         BreezyThemeApplied = true;
+        WallpaperAutoApplied = true;
     }
 }

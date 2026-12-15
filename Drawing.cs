@@ -10,10 +10,33 @@ internal enum IconKind
 /// <summary>Czcionki używane przy rysowaniu pasków – tworzone raz, nie przy każdym odświeżeniu.</summary>
 internal static class UiFonts
 {
-    public static readonly Font Letter = new("Segoe UI", 9.5f, FontStyle.Bold);
-    public static readonly Font Badge = new("Segoe UI", 7f, FontStyle.Bold);
-    public static readonly Font Bookmark = new("Segoe UI", 9f);
-    public static readonly Font BookmarkInitial = new("Segoe UI", 7.5f, FontStyle.Bold);
+    /// <summary>Segoe UI Variable (Windows 11), a gdy jej nie ma – zwykła Segoe UI.</summary>
+    public static readonly string Family = Resolve();
+
+    private static string Resolve()
+    {
+        try
+        {
+            using var f = new FontFamily("Segoe UI Variable Text");
+            return f.Name;
+        }
+        catch
+        {
+            return "Segoe UI";
+        }
+    }
+
+    public static readonly Font Letter = new(Family, 9.5f, FontStyle.Bold);
+    public static readonly Font Badge = new(Family, 7f, FontStyle.Bold);
+    public static readonly Font Bookmark = new(Family, 9.5f);
+    public static readonly Font BookmarkInitial = new(Family, 7.5f, FontStyle.Bold);
+    /// <summary>Tytuły kart: odrobinę większe, czytelne.</summary>
+    public static readonly Font Tab = new(Family, 9.75f);
+    public static readonly Font TabActive = new(Family, 9.75f, FontStyle.Bold);
+    public static readonly Font Ui = new(Family, 9.5f);
+    public static readonly Font UiBold = new(Family, 9.5f, FontStyle.Bold);
+    public static readonly Font Title = new(Family, 15f, FontStyle.Bold);
+    public static readonly Font Small = new(Family, 8.75f);
 }
 
 internal static class Gfx
@@ -44,6 +67,12 @@ internal static class Gfx
         LineAlignment = StringAlignment.Center,
         Trimming = StringTrimming.EllipsisCharacter,
         FormatFlags = StringFormatFlags.NoWrap,
+    };
+    public static readonly StringFormat WrapFmt = new()
+    {
+        Alignment = StringAlignment.Near,
+        LineAlignment = StringAlignment.Near,
+        Trimming = StringTrimming.EllipsisWord,
     };
     public static void Smooth(Graphics g)
     {

@@ -1,6 +1,9 @@
 ; Instalator Breezy Browser (Inno Setup 6)
 #define MyAppName "Breezy Browser"
-#define MyAppVersion "1.1.1"
+; Wersję podaje workflow (/DMyAppVersion=...) z WindBrowser.csproj; ta wartość działa przy ręcznym budowaniu
+#ifndef MyAppVersion
+#define MyAppVersion "1.1.2"
+#endif
 #define MyAppExe "BreezyBrowser.exe"
 [Setup]
 AppId={{7E3C9A41-2B6D-4F08-8C15-A9D4E6B20F37}
@@ -20,7 +23,7 @@ WizardStyle=modern
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 PrivilegesRequired=lowest
-PrivilegesRequiredOverridesAllowed=dialog
+; Instalacja zawsze dla bieżącego użytkownika: aktualizacja z poziomu programu trafia wtedy w to samo miejsce (bez dubli)
 [Languages]
 ; Polski tylko jeśli ta wersja Inno Setup ma plik tłumaczenia (inaczej build by się wywalił)
 #if FileExists(CompilerPath + "Languages\Polish.isl")

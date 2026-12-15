@@ -27,10 +27,13 @@ internal abstract class ChromeControl : Control
     /// <summary>Kontrolka leży na pasku w kolorze aktywnej karty (pasek narzędzi i zakładek).</summary>
     public bool UseTabBack { get; set; }
     protected float Sc => DeviceDpi / 96f;
+    /// <summary>Własne tło pod kontrolką (np. w oknach dialogowych); gdy null, tło wynika z paska.</summary>
+    public Color? Backdrop { get; set; }
+
     protected Color BackFill =>
-        OnPill ? _theme.Pill
+        Backdrop ?? (OnPill ? _theme.Pill
         : UseTabBack && !_theme.Glass ? _theme.TabActive
-        : _theme.Chrome;
+        : _theme.Chrome);
     protected virtual void OnThemeChanged()
     {
     }
@@ -39,6 +42,26 @@ internal abstract class ChromeControl : Control
         Gfx.Smooth(g);
         g.Clear(BackFill);
     }
+
+    /// <summary>
+    /// Rysowanie jest zabezpieczone: wyjątek w trakcie rysowania nie może wydostać się z OnPaint, bo WinForms
+    /// zamalowuje wtedy kontrolkę na stałe białym polem z czerwonym krzyżem. Zamiast tego błąd trafia do dziennika,
+    /// a kontrolka dostaje chociaż tło paska i odrysuje się przy następnej okazji.
+    /// </summary>
+    protected sealed override void OnPaint(PaintEventArgs e)
+    {
+        try
+        {
+            PaintChrome(e);
+        }
+        catch (Exception ex)
+        {
+            ErrorLog.Paint(ex, GetType().Name);
+            try { e.Graphics.ResetClip(); e.Graphics.Clear(BackFill); } catch { /* nic więcej nie da się zrobić */ }
+        }
+    }
+
+    protected abstract void PaintChrome(PaintEventArgs e);
 }
 /// <summary>Okrągły przycisk z ikoną wektorową (lub literą – przycisk profilu).</summary>
 internal sealed class RoundButton : ChromeControl, IAnimated
@@ -131,7 +154,7 @@ internal sealed class RoundButton : ChromeControl, IAnimated
         var l = (0.299f * c.R + 0.587f * c.G + 0.114f * c.B) / 255f;
         return l > 0.6f ? Color.FromArgb(11, 26, 36) : Color.White;
     }
-    protected override void OnPaint(PaintEventArgs e)
+    protected override void PaintChrome(PaintEventArgs e)
     {
         var g = e.Graphics;
         Begin(g);
@@ -263,7 +286,7 @@ internal sealed class AddressBar : ChromeControl
         Box.Focus();
     }
 
-    protected override void OnPaint(PaintEventArgs e)
+    protected override void PaintChrome(PaintEventArgs e)
     {
         var g = e.Graphics;
         Begin(g);
@@ -409,7 +432,7 @@ internal sealed class Toolbar : ChromeControl
         Address.SetBounds((Width - w) / 2, (Height - ah) / 2, w, ah);
     }
 
-    protected override void OnPaint(PaintEventArgs e) => Begin(e.Graphics);
+    protected override void PaintChrome(PaintEventArgs e) => Begin(e.Graphics);
 }
 
 /// <summary>Przycisk okna w pasku kart.</summary>
@@ -444,11 +467,15 @@ internal sealed class TabStrip : ChromeControl, IAnimated
     private int _hoverCaption = -1, _pressedCaption = -1;
     private float _plusT;
     private Image? _appIcon;
+    private Item? _drag;
+    private bool _dragging;
+    private float _dragOffset, _downX;
 
     public event Action<int>? TabSelected;
     public event Action<int>? TabCloseRequested;
     public event Action<int, Point>? TabContext;
     public event Action? NewTabRequested;
+    public event Action<int, int>? TabMoved;
     public event Action<CaptionButton>? CaptionClicked;
 
     public TabStrip()
@@ -523,7 +550,8 @@ internal sealed class TabStrip : ChromeControl, IAnimated
         _items.RemoveAt(index);
         if (_hoverItem == item) _hoverItem = null;
         _hoverClose = false;
-        if (AnimClock.Enabled && item.W > 2f) _ghosts.Add(item);
+        if (AnimClock.Enabled && item.W > 2f) _ghosts.Add(item);   // ikonę zwolni dopiero koniec animacji zamykania
+        else ReleaseIcon(item);
         ComputeTargets(false);
         AnimClock.Request(this);
         Invalidate();
@@ -542,6 +570,7 @@ internal sealed class TabStrip : ChromeControl, IAnimated
         {
             AnimClock.Cancel(this);
             _spin.Dispose();
+            ClearGhosts();
         }
         base.Dispose(disposing);
     }
@@ -554,16 +583,17 @@ internal sealed class TabStrip : ChromeControl, IAnimated
 
     // ---------- układ ----------
 
-    private float TabsLeft => 38f * Sc;
+    private float TabsLeft => 44f * Sc;
     private float CaptionWidth => 46f * Sc;
-    private float TabTop => (_maximized ? 2f : 5f) * Sc;
-    private float PlusSize => 28f * Sc;
+    private float TabTop => (_maximized ? 3f : 6f) * Sc;
+    private float PlusSize => 30f * Sc;
+    private float TabGap => 4f * Sc;
 
     private float TabWidth()
     {
         if (_items.Count == 0) return 0f;
-        var avail = Width - TabsLeft - 3f * CaptionWidth - PlusSize - 44f * Sc;
-        return Math.Clamp(avail / _items.Count - 2f * Sc, 36f * Sc, 220f * Sc);
+        var avail = Width - TabsLeft - 3f * CaptionWidth - PlusSize - 50f * Sc;
+        return Math.Clamp(avail / _items.Count - TabGap, 40f * Sc, 240f * Sc);
     }
 
     /// <summary>Wylicza, gdzie ma stać każda karta. Z snap=true karty od razu stają na miejscu (bez animacji).</summary>
@@ -575,7 +605,7 @@ internal sealed class TabStrip : ChromeControl, IAnimated
         {
             item.TargetX = x;
             item.TargetW = w;
-            x += w + 2f * Sc;
+            x += w + TabGap;
             if (snap)
             {
                 item.X = item.TargetX;
@@ -583,7 +613,24 @@ internal sealed class TabStrip : ChromeControl, IAnimated
                 item.Alpha = 1f;
             }
         }
-        if (snap) _ghosts.Clear();
+        if (snap) ClearGhosts();
+    }
+
+    /// <summary>
+    /// Ikona strony należy do paska od chwili usunięcia karty. Zamykana karta jest jeszcze przez ułamek sekundy
+    /// rysowana jako „duch”, więc zwolnienie ikony od razu (jak w 1.1.1) kończyło się błędem „Parameter is not valid”.
+    /// </summary>
+    private static void ReleaseIcon(Item item)
+    {
+        var icon = item.Icon;
+        item.Icon = null;
+        try { icon?.Dispose(); } catch { /* już zwolniona */ }
+    }
+
+    private void ClearGhosts()
+    {
+        foreach (var ghost in _ghosts) ReleaseIcon(ghost);
+        _ghosts.Clear();
     }
 
     private RectangleF TabRect(Item item) =>
@@ -593,7 +640,7 @@ internal sealed class TabStrip : ChromeControl, IAnimated
 
     private RectangleF PlusRect()
     {
-        var x = _items.Count > 0 ? _items[^1].X + _items[^1].W + 4f * Sc : TabsLeft;
+        var x = _items.Count > 0 ? _items[^1].X + _items[^1].W + 6f * Sc : TabsLeft;
         x = Math.Min(x, Width - 3f * CaptionWidth - PlusSize - 6f * Sc);
         return new RectangleF(x, TabTop + (Height - TabTop - PlusSize) / 2f, PlusSize, PlusSize);
     }
@@ -660,7 +707,7 @@ internal sealed class TabStrip : ChromeControl, IAnimated
     private static GraphicsPath TabPath(RectangleF r, float radius, float flare)
     {
         var p = new GraphicsPath();
-        var d = radius * 2f;
+        var d = Math.Max(1f, Math.Min(radius * 2f, Math.Min(r.Width, r.Height * 2f)));
         var bottom = r.Bottom;
         if (flare > 0.5f)
             p.AddArc(r.X - 2f * flare, bottom - 2f * flare, 2f * flare, 2f * flare, 90, -90);
@@ -682,7 +729,7 @@ internal sealed class TabStrip : ChromeControl, IAnimated
         for (var i = 0; i < _items.Count; i++)
         {
             var it = _items[i];
-            busy |= AnimClock.Move(ref it.X, it.TargetX, dt, 0.3f);
+            if (!(_dragging && it == _drag)) busy |= AnimClock.Move(ref it.X, it.TargetX, dt, 0.3f);
             busy |= AnimClock.Move(ref it.W, it.TargetW, dt, 0.3f);
             busy |= AnimClock.Move(ref it.Alpha, 1f, dt);
             busy |= AnimClock.Move(ref it.HoverT, it == _hoverItem ? 1f : 0f, dt);
@@ -695,7 +742,11 @@ internal sealed class TabStrip : ChromeControl, IAnimated
             AnimClock.Move(ref g.W, 0f, dt, 0.3f);
             AnimClock.Move(ref g.Alpha, 0f, dt);
             AnimClock.Move(ref g.HoverT, 0f, dt);
-            if (g.W <= 0.6f || g.Alpha <= 0.02f) _ghosts.RemoveAt(i);
+            if (g.W <= 0.6f || g.Alpha <= 0.02f)
+            {
+                ReleaseIcon(g);
+                _ghosts.RemoveAt(i);
+            }
             else busy = true;
         }
 
@@ -709,7 +760,7 @@ internal sealed class TabStrip : ChromeControl, IAnimated
 
     // ---------- rysowanie ----------
 
-    protected override void OnPaint(PaintEventArgs e)
+    protected override void PaintChrome(PaintEventArgs e)
     {
         var g = e.Graphics;
         Begin(g);
@@ -810,6 +861,9 @@ internal sealed class TabStrip : ChromeControl, IAnimated
             using var path = Gfx.Round(hr, Gfx.Rad(9f * Sc));
             using var fill = new SolidBrush(AnimClock.Fade(Theme.TabHover, h * alpha));
             g.FillPath(fill, path);
+            // delikatna poświata w kolorze akcentu przy najechaniu
+            using var glow = new Pen(AnimClock.Fade(Color.FromArgb(70, Theme.Accent), h * alpha), 1.2f * Sc);
+            g.DrawPath(glow, path);
         }
         if (a < 0.05f && h < 0.05f && separatorAfter)
         {
@@ -832,7 +886,14 @@ internal sealed class TabStrip : ChromeControl, IAnimated
             }
             else if (item.Icon != null)
             {
-                DrawImageAlpha(g, item.Icon, icon, alpha);
+                try
+                {
+                    DrawImageAlpha(g, item.Icon, icon, alpha);
+                }
+                catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or System.Runtime.InteropServices.ExternalException)
+                {
+                    item.Icon = null; // uszkodzona lub zwolniona ikona: karta dostaje ikonę zastępczą
+                }
             }
             else
             {
@@ -850,7 +911,7 @@ internal sealed class TabStrip : ChromeControl, IAnimated
         if (textRight - textLeft > 10f * Sc)
         {
             using var tb = new SolidBrush(AnimClock.Fade(Mix(Theme.TextDim, Theme.Text, a), alpha));
-            g.DrawString(item.Title, Font, tb,
+            g.DrawString(item.Title, a > 0.5f ? UiFonts.TabActive : UiFonts.Tab, tb,
                 new RectangleF(textLeft, content.Y, textRight - textLeft, content.Height), Gfx.LeftFmt);
         }
 
@@ -869,9 +930,53 @@ internal sealed class TabStrip : ChromeControl, IAnimated
 
     // ---------- mysz ----------
 
+    private void DragTo(float mouseX)
+    {
+        if (_drag == null) return;
+        var from = _items.IndexOf(_drag);
+        if (from < 0) return;
+
+        var minX = TabsLeft;
+        var maxX = Math.Max(minX, _items[^1].TargetX);
+        _drag.X = Math.Clamp(mouseX - _dragOffset, minX, maxX);
+
+        // nowe miejsce: tyle kart (poza przeciąganą) leży na lewo od środka przeciąganej
+        var center = _drag.X + _drag.W / 2f;
+        var to = 0;
+        foreach (var it in _items)
+        {
+            if (it != _drag && it.TargetX + it.TargetW / 2f < center) to++;
+        }
+
+        if (to != from)
+        {
+            var selectedItem = _selected >= 0 && _selected < _items.Count ? _items[_selected] : null;
+            _items.RemoveAt(from);
+            _items.Insert(to, _drag);
+            _selected = selectedItem == null ? -1 : _items.IndexOf(selectedItem);
+            var keepX = _drag.X;
+            ComputeTargets(false);
+            _drag.X = keepX;
+            TabMoved?.Invoke(from, to);
+        }
+        AnimClock.Request(this);
+        Invalidate();
+    }
+
     protected override void OnMouseMove(MouseEventArgs e)
     {
         base.OnMouseMove(e);
+
+        if (_drag != null && (e.Button & MouseButtons.Left) != 0)
+        {
+            if (!_dragging && Math.Abs(e.X - _downX) > 6f * Sc) _dragging = true;
+            if (_dragging)
+            {
+                DragTo(e.X);
+                return;
+            }
+        }
+
         var idx = HitTab(e.Location, out var onClose);
         var item = idx >= 0 ? _items[idx] : null;
         var plus = PlusRect().Contains(e.Location);
@@ -911,8 +1016,21 @@ internal sealed class TabStrip : ChromeControl, IAnimated
             }
             else if (idx >= 0)
             {
-                if (onClose) TabCloseRequested?.Invoke(idx);
-                else TabSelected?.Invoke(idx);
+                if (onClose)
+                {
+                    TabCloseRequested?.Invoke(idx);
+                }
+                else
+                {
+                    TabSelected?.Invoke(idx);
+                    if (idx < _items.Count)
+                    {
+                        _drag = _items[idx];
+                        _dragging = false;
+                        _downX = e.X;
+                        _dragOffset = e.X - _drag.X;
+                    }
+                }
             }
             else if (PlusRect().Contains(e.Location))
             {
@@ -933,6 +1051,12 @@ internal sealed class TabStrip : ChromeControl, IAnimated
     {
         base.OnMouseUp(e);
         if (e.Button != MouseButtons.Left) return;
+        if (_drag != null)
+        {
+            _drag = null;
+            _dragging = false;
+            AnimClock.Request(this); // karta płynnie wskakuje na swoje miejsce
+        }
         var pressed = _pressedCaption;
         _pressedCaption = -1;
         if (pressed >= 0 && CaptionAt(e.Location) == pressed)
@@ -940,86 +1064,241 @@ internal sealed class TabStrip : ChromeControl, IAnimated
     }
 }
 
-/// <summary>Pasek zakładek: półokrągłe „pigułki”, a nadmiar trafia do menu »</summary>
-internal sealed class BookmarkBar : ChromeControl
+/// <summary>Jedna pozycja paska zakładek: zakładka na pasku, folder albo „Inne zakładki”.</summary>
+internal sealed class BarEntry
+{
+    public Bookmark? Bookmark { get; init; }
+    public string? Folder { get; init; }
+    public string Key => Bookmark != null ? "b:" + Bookmark.Url : "f:" + Folder;
+}
+
+/// <summary>
+/// Pasek zakładek: półokrągłe „pigułki” z ikonami stron, foldery i „Inne zakładki”, płynne podświetlenie,
+/// zmiana kolejności przeciąganiem oraz upuszczanie na pasek linków (np. z paska adresu lub strony).
+/// </summary>
+internal sealed class BookmarkBar : ChromeControl, IAnimated
 {
     private BookmarkStore? _store;
-    private readonly List<(RectangleF Rect, Bookmark Bookmark)> _hits = new();
+    private readonly List<(RectangleF Rect, BarEntry Entry)> _hits = new();
+    private readonly Dictionary<string, float> _hoverT = new();
     private RectangleF _overflowRect = RectangleF.Empty;
-    private int _overflowFrom = -1;
-    private int _hover = -1;
+    private List<BarEntry> _overflowEntries = new();
+    private string? _hoverKey;
     private bool _hoverOverflow;
+
+    // przeciąganie zakładki
+    private Bookmark? _press;
+    private Point _pressPoint;
+    private bool _dragging;
+    private Bookmark? _dropBefore;
+    private bool _dropAtEnd;
+    private string? _dropFolder;
+    private float _dropX = -1f;
+
     public event Action<Bookmark, bool>? Opened;
     public event Action<Bookmark, Point>? ContextRequested;
-    public event Action<List<Bookmark>, Point>? OverflowRequested;
+    public event Action<string, Point>? FolderRequested;
+    public event Action<string, Point>? FolderContextRequested;
+    public event Action<List<BarEntry>, Point>? OverflowRequested;
+    public event Action<string>? UrlDropped;
+    public event Action<Bookmark, string>? DroppedOnFolder;
+
     public BookmarkBar()
     {
         UseTabBack = true;
+        AllowDrop = true;
     }
+
     public void Bind(BookmarkStore store)
     {
         _store = store;
         store.Changed += Redraw;
+        IconCache.Saved += () => { if (!IsDisposed) BeginInvoke(new Action(Redraw)); };
     }
+
     private void Redraw() => Invalidate();
-    protected override void OnPaint(PaintEventArgs e)
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing) AnimClock.Cancel(this);
+        base.Dispose(disposing);
+    }
+
+    /// <summary>Kolejność na pasku: zakładki bez folderu i foldery (w kolejności pierwszej zakładki), a na końcu „Inne zakładki”.</summary>
+    private List<BarEntry> BuildEntries()
+    {
+        var list = new List<BarEntry>();
+        var seen = new HashSet<string>();
+        var hasOther = false;
+        foreach (var bm in _store?.Items ?? new List<Bookmark>())
+        {
+            if (bm.Folder.Length == 0) list.Add(new BarEntry { Bookmark = bm });
+            else if (bm.Folder == BookmarkStore.OtherFolder) hasOther = true;
+            else if (seen.Add(bm.Folder)) list.Add(new BarEntry { Folder = bm.Folder });
+        }
+        if (hasOther) list.Add(new BarEntry { Folder = BookmarkStore.OtherFolder });
+        return list;
+    }
+
+    // ---------- animacja podświetlenia ----------
+
+    public bool Step(float dt)
+    {
+        if (IsDisposed) return false;
+        var busy = false;
+        foreach (var key in _hoverT.Keys.ToList())
+        {
+            var v = _hoverT[key];
+            busy |= AnimClock.Move(ref v, key == _hoverKey ? 1f : 0f, dt);
+            if (v <= 0.001f && key != _hoverKey) _hoverT.Remove(key);
+            else _hoverT[key] = v;
+        }
+        Invalidate();
+        return busy;
+    }
+
+    private float HoverOf(string key) => _hoverT.TryGetValue(key, out var v) ? v : 0f;
+
+    private void SetHover(string? key, bool overflow)
+    {
+        if (key == _hoverKey && overflow == _hoverOverflow) return;
+        _hoverKey = key;
+        _hoverOverflow = overflow;
+        if (key != null && !_hoverT.ContainsKey(key)) _hoverT[key] = 0f;
+        AnimClock.Request(this);
+        Invalidate();
+    }
+
+    // ---------- rysowanie ----------
+
+    private void DrawChip(Graphics g, RectangleF rect, float t, bool dimmed)
+    {
+        using var path = Gfx.Round(rect, Gfx.Rad(rect.Height / 2f));
+        using var baseFill = new SolidBrush(Theme.Chip);
+        g.FillPath(baseFill, path);
+        if (t > 0.01f)
+        {
+            using var hover = new SolidBrush(AnimClock.Fade(Theme.ChipHover, t));
+            g.FillPath(hover, path);
+            using var glow = new Pen(AnimClock.Fade(Color.FromArgb(90, Theme.Accent), t), 1.1f * Sc);
+            g.DrawPath(glow, path);
+        }
+        if (dimmed)
+        {
+            using var veil = new SolidBrush(Color.FromArgb(120, BackFill));
+            g.FillPath(veil, path);
+        }
+    }
+
+    private void DrawSiteIcon(Graphics g, RectangleF dot, string url, string text)
+    {
+        var icon = IconCache.Get(url);
+        if (icon != null)
+        {
+            try
+            {
+                g.DrawImage(icon, dot);
+                return;
+            }
+            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+            {
+                // uszkodzona ikona: rysujemy literę
+            }
+        }
+        using var db = new SolidBrush(Gfx.ColorFor(text));
+        g.FillEllipse(db, dot);
+        g.DrawString(text.Trim().Length > 0 ? text.Trim()[..1].ToUpperInvariant() : "?", UiFonts.BookmarkInitial,
+            Brushes.White, dot, Gfx.CenterFmt);
+    }
+
+    protected override void PaintChrome(PaintEventArgs e)
     {
         var g = e.Graphics;
         Begin(g);
+
         _hits.Clear();
         _overflowRect = RectangleF.Empty;
-        _overflowFrom = -1;
+        _overflowEntries = new List<BarEntry>();
+
         var font = UiFonts.Bookmark;
-        var items = _store?.Items ?? new List<Bookmark>();
-        if (items.Count == 0)
+        var entries = BuildEntries();
+        if (entries.Count == 0)
         {
             using var hint = new SolidBrush(Theme.TextDim);
-            g.DrawString("Kliknij ikonę zakładki w pasku adresu (Ctrl+D), aby dodać zakładkę.", font, hint,
+            g.DrawString("Kliknij gwiazdkę w pasku adresu (Ctrl+D) albo przeciągnij tu link, aby dodać zakładkę.", font, hint,
                 new RectangleF(14f * Sc, 0, Width - 28f * Sc, Height), Gfx.LeftFmt);
             return;
         }
-        var h = Height - 8f * Sc;
-        var y = 4f * Sc;
+
+        var h = Height - 10f * Sc;
+        var y = 5f * Sc;
         var x = 12f * Sc;
-        var reserve = 34f * Sc;
-        for (var i = 0; i < items.Count; i++)
+        var reserve = 36f * Sc;
+        _dropX = -1f;
+
+        for (var i = 0; i < entries.Count; i++)
         {
-            var bm = items[i];
-            var text = string.IsNullOrWhiteSpace(bm.Title) ? bm.Url : bm.Title;
+            var entry = entries[i];
+            var isFolder = entry.Folder != null;
+            var text = isFolder ? entry.Folder! : string.IsNullOrWhiteSpace(entry.Bookmark!.Title) ? entry.Bookmark.Url : entry.Bookmark.Title;
             var tw = g.MeasureString(text, font).Width;
-            var w = Math.Min(170f * Sc, 12f * Sc + 16f * Sc + 6f * Sc + tw + 6f * Sc);
-            var needsReserve = i < items.Count - 1;
+            var w = Math.Min(180f * Sc, 14f * Sc + 16f * Sc + 8f * Sc + tw + (isFolder ? 14f * Sc : 6f * Sc));
+            var needsReserve = i < entries.Count - 1;
             if (x + w > Width - 10f * Sc - (needsReserve ? reserve : 0f))
             {
-                _overflowFrom = i;
+                _overflowEntries = entries.Skip(i).ToList();
                 break;
             }
+
             var rect = new RectangleF(x, y, w, h);
-            _hits.Add((rect, bm));
-            using (var path = Gfx.Round(rect, Gfx.Rad(h / 2f)))
-            using (var fill = new SolidBrush(i == _hover ? Theme.ChipHover : Theme.Chip))
-                g.FillPath(fill, path);
-            // kolorowa kropka z pierwszą literą (zamiast ikony strony)
-            var dot = new RectangleF(rect.X + 7f * Sc, rect.Y + (h - 16f * Sc) / 2f, 16f * Sc, 16f * Sc);
-            using (var db = new SolidBrush(Gfx.ColorFor(text)))
-                g.FillEllipse(db, dot);
-            g.DrawString(text.Trim().Length > 0 ? text.Trim()[..1].ToUpperInvariant() : "?", UiFonts.BookmarkInitial,
-                Brushes.White, dot, Gfx.CenterFmt);
+            _hits.Add((rect, entry));
+
+            var dimmed = _dragging && entry.Bookmark == _press;
+            var dropTarget = _dragging && isFolder && _dropFolder == entry.Folder;
+            DrawChip(g, rect, Math.Max(HoverOf(entry.Key), dropTarget ? 1f : 0f), dimmed);
+
+            var dot = new RectangleF(rect.X + 8f * Sc, rect.Y + (h - 16f * Sc) / 2f, 16f * Sc, 16f * Sc);
+            if (isFolder) Icons.Draw(g, IconKind.Folder, dot, Theme.Accent);
+            else DrawSiteIcon(g, dot, entry.Bookmark!.Url, text);
+
             using (var tb = new SolidBrush(Theme.Text))
                 g.DrawString(text, font, tb,
-                    new RectangleF(dot.Right + 6f * Sc, rect.Y, rect.Right - dot.Right - 10f * Sc, h), Gfx.LeftFmt);
+                    new RectangleF(dot.Right + 7f * Sc, rect.Y, rect.Right - dot.Right - (isFolder ? 20f : 12f) * Sc, h), Gfx.LeftFmt);
+            if (isFolder)
+            {
+                using var pen = new Pen(Theme.TextDim, 1.4f * Sc) { StartCap = LineCap.Round, EndCap = LineCap.Round };
+                var cx = rect.Right - 12f * Sc;
+                var cy = rect.Y + h / 2f;
+                g.DrawLines(pen, new[] { new PointF(cx - 3f * Sc, cy - 1.5f * Sc), new PointF(cx, cy + 1.5f * Sc), new PointF(cx + 3f * Sc, cy - 1.5f * Sc) });
+            }
+
+            // znacznik miejsca, w które wpadnie przeciągana zakładka
+            if (_dragging && _dropFolder == null && !isFolder && entry.Bookmark == _dropBefore && _dropBefore != _press)
+                _dropX = rect.X - 3f * Sc;
+
             x += w + 6f * Sc;
         }
-        if (_overflowFrom >= 0)
+
+        if (_dragging && _dropFolder == null && _dropAtEnd) _dropX = x - 3f * Sc;
+        if (_dropX >= 0f)
         {
-            _overflowRect = new RectangleF(x, y, 30f * Sc, h);
+            using var pen = new Pen(Theme.Accent, 2.5f * Sc) { StartCap = LineCap.Round, EndCap = LineCap.Round };
+            g.DrawLine(pen, _dropX, y + 3f * Sc, _dropX, y + h - 3f * Sc);
+        }
+
+        if (_overflowEntries.Count > 0)
+        {
+            _overflowRect = new RectangleF(x, y, 32f * Sc, h);
             using var path = Gfx.Round(_overflowRect, Gfx.Rad(h / 2f));
             using var fill = new SolidBrush(_hoverOverflow ? Theme.ChipHover : Theme.Chip);
             g.FillPath(fill, path);
             using var tb = new SolidBrush(Theme.Text);
-            g.DrawString("»", Font, tb, _overflowRect, Gfx.CenterFmt);
+            g.DrawString("»", UiFonts.UiBold, tb, _overflowRect, Gfx.CenterFmt);
         }
     }
+
+    // ---------- mysz ----------
+
     private int HitIndex(Point p)
     {
         for (var i = 0; i < _hits.Count; i++)
@@ -1028,42 +1307,161 @@ internal sealed class BookmarkBar : ChromeControl
         }
         return -1;
     }
+
+    private void UpdateDropTarget(Point p)
+    {
+        _dropFolder = null;
+        _dropBefore = null;
+        _dropAtEnd = false;
+
+        var idx = HitIndex(p);
+        if (idx >= 0 && _hits[idx].Entry.Folder != null)
+        {
+            _dropFolder = _hits[idx].Entry.Folder;
+            return;
+        }
+        foreach (var (rect, entry) in _hits)
+        {
+            if (entry.Bookmark == null) continue;
+            if (p.X < rect.X + rect.Width / 2f)
+            {
+                _dropBefore = entry.Bookmark;
+                return;
+            }
+        }
+        _dropAtEnd = true;
+    }
+
     protected override void OnMouseMove(MouseEventArgs e)
     {
         base.OnMouseMove(e);
+
+        if (_press != null && (e.Button & MouseButtons.Left) != 0)
+        {
+            if (!_dragging && (Math.Abs(e.X - _pressPoint.X) > 6 * Sc || Math.Abs(e.Y - _pressPoint.Y) > 6 * Sc))
+                _dragging = true;
+            if (_dragging)
+            {
+                UpdateDropTarget(e.Location);
+                Cursor = Cursors.SizeWE;
+                Invalidate();
+                return;
+            }
+        }
+
         var idx = HitIndex(e.Location);
         var over = !_overflowRect.IsEmpty && _overflowRect.Contains(e.Location);
-        if (idx != _hover || over != _hoverOverflow)
-        {
-            _hover = idx;
-            _hoverOverflow = over;
-            Invalidate();
-        }
+        SetHover(idx >= 0 ? _hits[idx].Entry.Key : null, over);
         Cursor = idx >= 0 || over ? Cursors.Hand : Cursors.Default;
     }
+
     protected override void OnMouseLeave(EventArgs e)
     {
         base.OnMouseLeave(e);
-        _hover = -1;
-        _hoverOverflow = false;
-        Invalidate();
+        if (!_dragging) SetHover(null, false);
     }
+
     protected override void OnMouseDown(MouseEventArgs e)
     {
         base.OnMouseDown(e);
         var idx = HitIndex(e.Location);
         if (idx >= 0)
         {
-            var bm = _hits[idx].Bookmark;
-            if (e.Button == MouseButtons.Left) Opened?.Invoke(bm, false);
-            else if (e.Button == MouseButtons.Middle) Opened?.Invoke(bm, true);
-            else if (e.Button == MouseButtons.Right) ContextRequested?.Invoke(bm, PointToScreen(e.Location));
+            var entry = _hits[idx].Entry;
+            if (entry.Bookmark != null)
+            {
+                if (e.Button == MouseButtons.Left)
+                {
+                    _press = entry.Bookmark;
+                    _pressPoint = e.Location;
+                    _dragging = false;
+                }
+                else if (e.Button == MouseButtons.Middle) Opened?.Invoke(entry.Bookmark, true);
+                else if (e.Button == MouseButtons.Right) ContextRequested?.Invoke(entry.Bookmark, PointToScreen(e.Location));
+            }
+            else if (entry.Folder != null)
+            {
+                var at = PointToScreen(new Point((int)_hits[idx].Rect.X, Height));
+                if (e.Button == MouseButtons.Left) FolderRequested?.Invoke(entry.Folder, at);
+                else if (e.Button == MouseButtons.Right) FolderContextRequested?.Invoke(entry.Folder, PointToScreen(e.Location));
+            }
         }
-        else if (e.Button == MouseButtons.Left && !_overflowRect.IsEmpty &&
-                 _overflowRect.Contains(e.Location) && _store != null && _overflowFrom >= 0)
+        else if (e.Button == MouseButtons.Left && !_overflowRect.IsEmpty && _overflowRect.Contains(e.Location))
         {
-            var rest = _store.Items.Skip(_overflowFrom).ToList();
-            OverflowRequested?.Invoke(rest, PointToScreen(new Point((int)_overflowRect.X, Height)));
+            OverflowRequested?.Invoke(_overflowEntries, PointToScreen(new Point((int)_overflowRect.X, Height)));
         }
+    }
+
+    protected override void OnMouseUp(MouseEventArgs e)
+    {
+        base.OnMouseUp(e);
+        if (e.Button != MouseButtons.Left || _press == null) return;
+
+        var pressed = _press;
+        var wasDragging = _dragging;
+        var dropBefore = _dropBefore;
+        var dropFolder = _dropFolder;
+        _press = null;
+        _dragging = false;
+        _dropFolder = null;
+        _dropBefore = null;
+        _dropAtEnd = false;
+        Cursor = Cursors.Default;
+
+        if (wasDragging)
+        {
+            if (dropFolder != null) DroppedOnFolder?.Invoke(pressed, dropFolder);
+            else _store?.MoveBefore(pressed, dropBefore);
+            Invalidate();
+        }
+        else
+        {
+            var idx = HitIndex(e.Location);
+            if (idx >= 0 && _hits[idx].Entry.Bookmark == pressed) Opened?.Invoke(pressed, false);
+            Invalidate();
+        }
+    }
+
+    // ---------- upuszczanie linków na pasek ----------
+
+    private static string? UrlFrom(IDataObject? data)
+    {
+        if (data == null) return null;
+        try
+        {
+            foreach (var format in new[] { DataFormats.UnicodeText, DataFormats.Text })
+            {
+                if (data.GetDataPresent(format) && data.GetData(format) is string text)
+                {
+                    var first = text.Trim().Split('\n', '\r')[0].Trim();
+                    if (Uri.TryCreate(first, UriKind.Absolute, out var u) && (u.Scheme == "http" || u.Scheme == "https"))
+                        return first;
+                }
+            }
+        }
+        catch
+        {
+            // nietypowy format danych
+        }
+        return null;
+    }
+
+    protected override void OnDragEnter(DragEventArgs drgevent)
+    {
+        base.OnDragEnter(drgevent);
+        drgevent.Effect = UrlFrom(drgevent.Data) != null ? DragDropEffects.Copy : DragDropEffects.None;
+    }
+
+    protected override void OnDragOver(DragEventArgs drgevent)
+    {
+        base.OnDragOver(drgevent);
+        drgevent.Effect = UrlFrom(drgevent.Data) != null ? DragDropEffects.Copy : DragDropEffects.None;
+    }
+
+    protected override void OnDragDrop(DragEventArgs drgevent)
+    {
+        base.OnDragDrop(drgevent);
+        var url = UrlFrom(drgevent.Data);
+        if (url != null) UrlDropped?.Invoke(url);
     }
 }

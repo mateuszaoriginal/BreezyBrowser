@@ -20,6 +20,16 @@ jobs:
         with:
           dotnet-version: 8.0.x
 
+      - name: Wersja programu (z WindBrowser.csproj)
+        id: ver
+        shell: pwsh
+        run: |
+          $xml = [xml](Get-Content WindBrowser.csproj)
+          $v = $xml.Project.PropertyGroup | ForEach-Object { $_.Version } | Where-Object { $_ } | Select-Object -First 1
+          if (-not $v) { throw "Brak znacznika <Version> w WindBrowser.csproj" }
+          Write-Host "Wersja programu: $v"
+          "version=$v" >> $env:GITHUB_OUTPUT
+
       - name: Publish (samodzielny plik .exe, bez instalowania .NET)
         run: >
           dotnet publish WindBrowser.csproj
@@ -32,7 +42,7 @@ jobs:
 
       - name: Wersja przenośna (ZIP)
         shell: pwsh
-        run: Compress-Archive -Path publish\BreezyBrowser.exe -DestinationPath BreezyBrowser-1.1.1-portable-win-x64.zip
+        run: Compress-Archive -Path publish\BreezyBrowser.exe -DestinationPath "BreezyBrowser-${{ steps.ver.outputs.version }}-portable-win-x64.zip"
 
       - name: Instalator (Inno Setup)
         shell: pwsh
@@ -51,28 +61,27 @@ jobs:
           }
           if (-not $iscc) { throw "Nie znaleziono ISCC.exe" }
           Write-Host "ISCC: $iscc"
-          Get-ChildItem (Split-Path $iscc) -Recurse -Filter "*.isl" | Select-Object -ExpandProperty Name | Write-Host
 
           $script = Join-Path $PWD "WindBrowser.iss"
           $out = Join-Path $PWD "dist"
-          & $iscc "/O$out" $script
+          & $iscc "/O$out" "/DMyAppVersion=${{ steps.ver.outputs.version }}" $script
           if ($LASTEXITCODE -ne 0) { throw "ISCC zakonczyl sie kodem $LASTEXITCODE" }
           Get-ChildItem dist
 
       - uses: actions/upload-artifact@v4
         with:
           name: BreezyBrowser-Setup
-          path: dist/BreezyBrowser-Setup-1.1.1.exe
+          path: dist/BreezyBrowser-Setup-${{ steps.ver.outputs.version }}.exe
 
       - uses: actions/upload-artifact@v4
         with:
           name: BreezyBrowser-Portable
-          path: BreezyBrowser-1.1.1-portable-win-x64.zip
+          path: BreezyBrowser-${{ steps.ver.outputs.version }}-portable-win-x64.zip
 
       - name: Wydanie na GitHubie (po wypchnięciu tagu v*)
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
           files: |
-            dist/BreezyBrowser-Setup-1.1.1.exe
-            BreezyBrowser-1.1.1-portable-win-x64.zip
+            dist/BreezyBrowser-Setup-${{ steps.ver.outputs.version }}.exe
+            BreezyBrowser-${{ steps.ver.outputs.version }}-portable-win-x64.zip

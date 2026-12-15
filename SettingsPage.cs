@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Reflection;
 using System.Text;
 using System.Text.Json;
@@ -51,8 +52,53 @@ internal static class SettingsPage
         return l > 0.6 ? "#0b1a24" : "#ffffff";
     }
 
+    private static Color Mix(Color a, Color b, double t) =>
+        Color.FromArgb(255, (int)(a.R + (b.R - a.R) * t), (int)(a.G + (b.G - a.G) * t), (int)(a.B + (b.B - a.B) * t));
+
+    private static string Rgba(Color c, double alpha) =>
+        $"rgba({c.R},{c.G},{c.B},{alpha.ToString("0.##", CultureInfo.InvariantCulture)})";
+
+    /// <summary>Kolory strony ustawień wyliczone z aktualnego motywu (zmienne CSS).</summary>
+    public static Dictionary<string, string> Palette(Theme theme, Color accent)
+    {
+        var panel = Mix(theme.ChromeSolid, theme.TabActive, theme.Dark ? 0.55 : 0.0);
+        var panel2 = Mix(theme.ChromeSolid, theme.TabActive, theme.Dark ? 0.95 : 0.5);
+        if (!theme.Dark)
+        {
+            panel = theme.Menu;
+            panel2 = Mix(theme.Menu, theme.ChromeSolid, 0.55);
+        }
+        var text = theme.Text;
+        return new Dictionary<string, string>
+        {
+            ["--bg"] = Hex(theme.Dark ? theme.ChromeSolid : theme.PageBack),
+            ["--panel"] = Hex(panel),
+            ["--panel2"] = Hex(panel2),
+            ["--line"] = Rgba(text, 0.15),
+            ["--text"] = Hex(text),
+            ["--dim"] = Hex(theme.TextDim),
+            ["--accent"] = Hex(accent),
+            ["--on"] = OnAccent(accent),
+            ["--hover"] = Rgba(text, 0.07),
+            ["--swoff"] = Rgba(text, 0.22),
+            ["--thumb"] = Rgba(text, 0.24),
+            ["--accent-soft"] = Rgba(accent, 0.18),
+            ["--ring"] = Rgba(accent, 0.28),
+            ["--btnhover"] = Hex(Mix(panel2, text, 0.10)),
+            ["--glow1"] = Rgba(accent, 0.16),
+            ["--glow2"] = Rgba(accent, 0.08),
+            ["--danger"] = theme.Dark ? "#ff6b6b" : "#c92a2a",
+            ["--shadow"] = theme.Dark ? "0 10px 30px rgba(0,0,0,.20)" : "0 10px 30px rgba(20,50,90,.12)",
+            ["scheme"] = theme.Dark ? "dark" : "light",
+        };
+    }
+
+    private static Color EffectiveAccent(AppSettings s, Theme theme) =>
+        AppSettings.TryParseHex(s.AccentColor, out var custom) ? custom : theme.Accent;
+
     /// <summary>Stan wszystkich ustawień dla strony (te same nazwy co w AppSettings).</summary>
-    public static string StateJson(AppSettings s, Theme theme, string? errorKey = null, string? errorMessage = null)
+    public static string StateJson(AppSettings s, Theme theme, UpdateFlow? update = null,
+        string? errorKey = null, string? errorMessage = null)
     {
         var engines = AppSettings.Engines.Keys.ToList();
         engines.Add(AppSettings.CustomEngineName);
@@ -87,6 +133,15 @@ internal static class SettingsPage
                 accent = Hex(t.Accent),
             }),
             ["themeAccent"] = Hex(theme.Accent),
+            ["themeWallpaper"] = theme.Wallpaper,
+            ["palette"] = Palette(theme, EffectiveAccent(s, theme)),
+            ["update"] = new
+            {
+                state = (update?.State ?? UpdateState.Idle).ToString(),
+                text = update?.Text ?? "",
+                progress = update?.Progress ?? 0,
+                canInstall = update?.Info is { AssetUrl.Length: > 0 } && Updater.IsInstalled,
+            },
             ["onAccent"] = OnAccent(AppSettings.TryParseHex(s.AccentColor, out var custom) ? custom : theme.Accent),
             ["hasPhoto"] = StartPage.WallpaperFile() != null,
             ["profile"] = Profiles.Current,
@@ -96,10 +151,14 @@ internal static class SettingsPage
         return JsonSerializer.Serialize(state);
     }
 
-    public static string Build(AppSettings settings, Theme theme)
+    public static string Build(AppSettings settings, Theme theme, UpdateFlow? update = null)
     {
+        var vars = string.Concat(Palette(theme, EffectiveAccent(settings, theme))
+            .Where(kv => kv.Key != "scheme").Select(kv => $"{kv.Key}:{kv.Value};"));
+        var scheme = theme.Dark ? "dark" : "light";
         return LoadTemplate()
-            .Replace("%%STATE%%", StateJson(settings, theme))
+            .Replace("%%ROOTCSS%%", $":root{{{vars}color-scheme:{scheme}}}")
+            .Replace("%%STATE%%", StateJson(settings, theme, update))
             .Replace("%%TOKEN%%", PageToken.Value)
             .Replace("%%NAME%%", AppInfo.Name)
             .Replace("%%VERSION%%", AppInfo.Version);

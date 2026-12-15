@@ -39,7 +39,7 @@ internal static class MenuStyle
         var menu = new ContextMenuStrip
         {
             Renderer = new ThemedRenderer(theme),
-            Font = new Font("Segoe UI", 10f),
+            Font = new Font(UiFonts.Family, 10f),
             ShowImageMargin = true,
             ShowCheckMargin = false,
             BackColor = theme.Menu,

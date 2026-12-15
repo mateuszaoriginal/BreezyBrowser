@@ -21,12 +21,16 @@ internal sealed class Theme
     public Color MenuHover { get; init; }
     public Color PageBack { get; init; }
     public Color Separator { get; init; }
-    /// <summary>Zmienne CSS dla strony startowej.</summary>
-    public string Css { get; init; } = "";
+    /// <summary>Klucz tapety strony startowej dobranej do motywu (patrz start.html).</summary>
+    public string Wallpaper { get; init; } = "breezy";
     /// <summary>True, gdy przezroczystość Windows 11 jest aktualnie włączona (ustawia MainForm).</summary>
     public static bool GlassActive { get; set; }
     /// <summary>Czarny kolor na „szkle” oznacza dla Windows pełną przezroczystość.</summary>
     public Color Chrome => Glass && GlassActive ? Color.Black : ChromeSolid;
+    /// <summary>Kolor tekstu czytelny na danym tle (ciemny na jasnym, biały na ciemnym).</summary>
+    public static Color ReadableOn(Color bg) =>
+        (0.299 * bg.R + 0.587 * bg.G + 0.114 * bg.B) / 255.0 > 0.58 ? C("#06242C") : Color.White;
+
     private static Color C(string hex) => ColorTranslator.FromHtml(hex);
     private static Color A(int alpha, int r, int g, int b) => Color.FromArgb(alpha, r, g, b);
 
@@ -60,36 +64,35 @@ internal sealed class Theme
     }
 
     /// <summary>
-    /// Domyślny motyw Breezy: głęboki granat. Paski są szaroniebieskie i lekko jaśniejsze od tła
-    /// (kolory są „wymieszane” z góry, bo prawdziwa przezroczystość działa tylko w motywie Szkło).
+    /// Domyślny motyw Breezy: morski turkus i mięta. Paski są lekko jaśniejsze od tła; kolory są „wymieszane”
+    /// z góry (prawdziwa przezroczystość działa tylko w motywie Szkło), a delikatny połysk szkła daje pasek adresu.
     /// </summary>
     public static readonly Theme Breezy = new()
     {
         Name = "Breezy",
         Dark = true,
-        ChromeSolid = C("#0B1325"),
-        TabHover = C("#131D33"),
-        TabActive = C("#19243B"),
-        Text = C("#E8EEFA"),
-        TextDim = C("#93A3C0"),
-        Pill = C("#243049"),
-        PillBorder = C("#3A4B6E"),
-        Accent = C("#4DA6FF"),
-        ButtonHover = A(40, 255, 255, 255),
-        Chip = A(26, 255, 255, 255),
-        ChipHover = A(54, 255, 255, 255),
-        Menu = C("#121C31"),
-        MenuHover = C("#22314F"),
-        PageBack = C("#0B1325"),
-        Separator = C("#2A3857"),
-        Css = "--bg:linear-gradient(160deg,#050d1f 0%,#0a1d3f 60%,#0d2a5c 100%);--text:#e8eefa;--dim:#93a3c0;" +
-              "--card:rgba(255,255,255,.07);--cardb:rgba(255,255,255,.12);--accent:#4da6ff;" +
-              "--streak:rgba(120,180,255,.30);--input:rgba(255,255,255,.08);--btnfg:#04122b",
+        Wallpaper = "breezy",
+        ChromeSolid = C("#0B3F4C"),
+        TabHover = C("#115062"),
+        TabActive = C("#136A7C"),
+        Text = C("#EAFBFA"),
+        TextDim = C("#A4D6D5"),
+        Pill = C("#0D4C5B"),
+        PillBorder = C("#2F8C9E"),
+        Accent = C("#2DD4CF"),
+        ButtonHover = A(46, 255, 255, 255),
+        Chip = A(32, 255, 255, 255),
+        ChipHover = A(64, 255, 255, 255),
+        Menu = C("#0E4A59"),
+        MenuHover = C("#18697C"),
+        PageBack = C("#0E5A68"),
+        Separator = C("#20879A"),
     };
 
     public static readonly Theme Windy = new()
     {
         Name = "Wietrzny",
+        Wallpaper = "niebo",
         ChromeSolid = C("#CFE6F7"),
         TabHover = C("#DDEEFA"),
         TabActive = C("#F6FBFF"),
@@ -105,13 +108,11 @@ internal sealed class Theme
         MenuHover = C("#D3E8F8"),
         PageBack = C("#EAF4FC"),
         Separator = C("#A9C9E2"),
-        Css = "--bg:linear-gradient(160deg,#bfe3fb 0%,#e6f4ff 48%,#ffffff 100%);--text:#0b2540;--dim:#4d6a85;" +
-              "--card:rgba(255,255,255,.62);--cardb:rgba(11,37,64,.10);--accent:#0891d1;" +
-              "--streak:rgba(8,145,209,.50);--input:rgba(255,255,255,.92);--btnfg:#ffffff",
     };
     public static readonly Theme Light = new()
     {
         Name = "Jasny",
+        Wallpaper = "jasny",
         ChromeSolid = C("#E9ECF1"),
         TabHover = C("#DDE1E8"),
         TabActive = C("#FFFFFF"),
@@ -127,15 +128,13 @@ internal sealed class Theme
         MenuHover = C("#E8ECF3"),
         PageBack = C("#F4F6F9"),
         Separator = C("#CBD1DB"),
-        Css = "--bg:linear-gradient(160deg,#f6f8fb 0%,#eaeef5 100%);--text:#1f2430;--dim:#667085;" +
-              "--card:rgba(255,255,255,.85);--cardb:rgba(31,36,48,.10);--accent:#2563eb;" +
-              "--streak:rgba(37,99,235,.28);--input:#ffffff;--btnfg:#ffffff",
     };
     /// <summary>Ciemny motyw: grafitowo-szare paski, turkusowo-niebieski akcent.</summary>
     public static readonly Theme Night = new()
     {
         Name = "Ciemny",
         Dark = true,
+        Wallpaper = "grafit",
         ChromeSolid = C("#1B1C1F"),
         TabHover = C("#26282C"),
         TabActive = C("#303236"),
@@ -151,14 +150,12 @@ internal sealed class Theme
         MenuHover = C("#34363C"),
         PageBack = C("#202124"),
         Separator = C("#3A3C42"),
-        Css = "--bg:linear-gradient(160deg,#101113 0%,#1a1c20 60%,#111417 100%);--text:#e6e7ea;--dim:#9a9da5;" +
-              "--card:rgba(255,255,255,.06);--cardb:rgba(255,255,255,.10);--accent:#4fc3f7;" +
-              "--streak:rgba(79,195,247,.38);--input:rgba(255,255,255,.08);--btnfg:#04212c",
     };
     public static readonly Theme Glass_ = new()
     {
         Name = "Szkło",
         Dark = true,
+        Wallpaper = "szklo",
         Glass = true,
         ChromeSolid = C("#0F1824"),
         TabHover = A(46, 255, 255, 255),
@@ -175,9 +172,6 @@ internal sealed class Theme
         MenuHover = C("#2A3A50"),
         PageBack = C("#0F1824"),
         Separator = C("#33435A"),
-        Css = "--bg:linear-gradient(155deg,#0f2740 0%,#1b3b6f 46%,#0f766e 100%);--text:#f2f6fb;--dim:#bcc8d8;" +
-              "--card:rgba(255,255,255,.12);--cardb:rgba(255,255,255,.24);--accent:#7dd3fc;" +
-              "--streak:rgba(255,255,255,.55);--input:rgba(255,255,255,.14);--btnfg:#06202a",
     };
     /// <summary>Motyw Systemowy: przy starcie programu bierze Jasny albo Ciemny, zależnie od Windowsa.</summary>
     public static readonly Theme System_ = (SystemIsDark() ? Night : Light).Renamed("Systemowy");

@@ -50,12 +50,16 @@ window.addEventListener('keydown',function(e){
     private readonly AppSettings _settings = AppSettings.Load();
     private readonly BookmarkStore _bookmarks = new();
     private readonly HistoryStore _history = new();
+    private readonly TileStore _tiles = new();
+    private readonly UpdateFlow _update = new();
+    private readonly ToastControl _toast = new();
+    private bool _isActive = true;
     private readonly DownloadManager _downloads;
     private readonly AdBlocker _adBlock = new();
     private Theme _theme;
 
     private readonly Panel _content = new() { Dock = DockStyle.Fill };
-    private readonly TabStrip _tabStrip = new() { Dock = DockStyle.Top, Height = 42 };
+    private readonly TabStrip _tabStrip = new() { Dock = DockStyle.Top, Height = 48 };
     private readonly Toolbar _toolbar = new() { Dock = DockStyle.Top, Height = 50 };
     private readonly BookmarkBar _bookmarkBar = new() { Dock = DockStyle.Top, Height = 36 };
     private readonly ToolTip _tips = new();
@@ -87,7 +91,7 @@ window.addEventListener('keydown',function(e){
         Text = AppInfo.Name;
         AutoScaleDimensions = new SizeF(96F, 96F);
         AutoScaleMode = AutoScaleMode.Dpi;
-        Font = new Font("Segoe UI", 9.5f);
+        Font = new Font(UiFonts.Family, 9.5f);
         ClientSize = new Size(1280, 820);
         MinimumSize = new Size(760, 480);
         StartPosition = FormStartPosition.CenterScreen;
@@ -99,8 +103,28 @@ window.addEventListener('keydown',function(e){
         Controls.Add(_bookmarkBar);
         Controls.Add(_toolbar);
         Controls.Add(_tabStrip);
+        Controls.Add(_toast);
+        _toast.Theme = _theme;
 
-        _toolbar.Address.Box.Font = new Font("Segoe UI", 10.5f);
+        ErrorLog.Notice += message =>
+        {
+            try
+            {
+                if (IsHandleCreated && !IsDisposed)
+                    BeginInvoke(new Action(() => _toast.ShowToast(message, "Otwórz dziennik", OpenLogFolder)));
+            }
+            catch
+            {
+                // okno się zamyka
+            }
+        };
+        _tiles.Changed += RefreshStartPages;
+        _update.Changed += () =>
+        {
+            if (IsHandleCreated && !IsDisposed) BeginInvoke(new Action(() => SyncSettingsTabs()));
+        };
+
+        _toolbar.Address.Box.Font = new Font(UiFonts.Family, 11f);
         _bookmarkBar.Bind(_bookmarks);
         _bookmarkBar.Visible = _settings.ShowBookmarksBar;
         _toolbar.ProfileOnLeft = _settings.ProfileButtonSide == "left";
@@ -233,8 +257,31 @@ window.addEventListener('keydown',function(e){
         if (minimized != _wasMinimized)
         {
             _wasMinimized = minimized;
-            foreach (var tab in _tabs) PostAnim(tab, !minimized && tab == _current);
+            foreach (var tab in _tabs) PostAnim(tab, AnimAllowed && tab == _current);
         }
+    }
+
+    /// <summary>Animacja wiatru na stronie startowej działa tylko w aktywnym, niezminimalizowanym oknie.</summary>
+    private bool AnimAllowed => _isActive && WindowState != FormWindowState.Minimized;
+
+    protected override void OnActivated(EventArgs e)
+    {
+        base.OnActivated(e);
+        _isActive = true;
+        if (Current != null) PostAnim(Current, AnimAllowed);
+    }
+
+    protected override void OnDeactivate(EventArgs e)
+    {
+        base.OnDeactivate(e);
+        _isActive = false;
+        if (Current != null) PostAnim(Current, false);
+    }
+
+    protected override void OnSizeChanged(EventArgs e)
+    {
+        base.OnSizeChanged(e);
+        _toast.Position();
     }
 
     private bool _wasMinimized;
@@ -272,6 +319,7 @@ window.addEventListener('keydown',function(e){
         BackColor = theme.Chrome;
         _content.BackColor = theme.PageBack;
         _tabStrip.Theme = theme;
+        _toast.Theme = theme;
         _toolbar.Theme = theme;
         _bookmarkBar.Theme = theme;
         _toolbar.Address.Theme = theme;
@@ -302,6 +350,13 @@ window.addEventListener('keydown',function(e){
             if (i >= 0 && i < _tabs.Count) CloseTab(_tabs[i]);
         };
         _tabStrip.NewTabRequested += () => AddTab(null, false);
+        _tabStrip.TabMoved += (from, to) =>
+        {
+            if (from < 0 || from >= _tabs.Count || to < 0 || to >= _tabs.Count) return;
+            var moved = _tabs[from];
+            _tabs.RemoveAt(from);
+            _tabs.Insert(to, moved);
+        };
         _tabStrip.TabContext += ShowTabMenu;
         _tabStrip.CaptionClicked += button =>
         {
@@ -358,6 +413,29 @@ window.addEventListener('keydown',function(e){
         _tips.SetToolTip(t.Address.SearchButton, "Szukaj");
     }
 
+    private ToolStripMenuItem BookmarkItem(Bookmark bm)
+    {
+        var title = string.IsNullOrWhiteSpace(bm.Title) ? bm.Url : bm.Title;
+        if (title.Length > 48) title = title[..48] + "…";
+        var item = MenuEntry(title, () => { if (Current != null) NavigateTab(Current, bm.Url); });
+        var icon = IconCache.Get(bm.Url);
+        if (icon != null)
+        {
+            item.Image = new Bitmap(icon, (int)Math.Round(16f * MenuStyle.Scale), (int)Math.Round(16f * MenuStyle.Scale));
+        }
+        else
+        {
+            item.Image = MenuIcons.Get(IconKind.Globe, _theme.TextDim, MenuStyle.Scale);
+        }
+        return item;
+    }
+
+    private string? AskFolderName()
+    {
+        var r = FieldsDialog.Ask(this, _theme, "Nowy folder", "Utwórz", ("Nazwa folderu", ""));
+        return r != null && r[0].Length > 0 ? r[0] : null;
+    }
+
     private void WireBookmarkBar()
     {
         _bookmarkBar.Opened += (bm, newTab) =>
@@ -370,28 +448,88 @@ window.addEventListener('keydown',function(e){
         {
             var menu = NewMenu();
             menu.Items.Add(MenuEntry("Otwórz w nowej karcie", () => AddTab(bm.Url, true), null, IconKind.Plus));
-            menu.Items.Add(MenuEntry("Zmień nazwę…", () =>
+            menu.Items.Add(MenuEntry("Edytuj…", () =>
             {
-                var name = Prompt.Show(this, _theme, "Zmień nazwę zakładki", "Nazwa zakładki:", bm.Title);
-                if (name != null) _bookmarks.Rename(bm, name);
+                var r = FieldsDialog.Ask(this, _theme, "Edytuj zakładkę", "Zapisz", ("Nazwa", bm.Title), ("Adres", bm.Url));
+                if (r != null) _bookmarks.Update(bm, r[0], r[1]);
             }, null, IconKind.Bookmark));
+
+            var move = SubMenu("Przenieś do", IconKind.Folder);
+            move.DropDownItems.Add(MenuEntry("Pasek zakładek", () => _bookmarks.SetFolder(bm, ""), null, IconKind.None, bm.Folder.Length == 0));
+            foreach (var folder in _bookmarks.Folders())
+            {
+                var f = folder;
+                move.DropDownItems.Add(MenuEntry(f, () => _bookmarks.SetFolder(bm, f), null, IconKind.None, bm.Folder == f));
+            }
+            move.DropDownItems.Add(MenuEntry(BookmarkStore.OtherFolder, () => _bookmarks.SetFolder(bm, BookmarkStore.OtherFolder),
+                null, IconKind.None, bm.Folder == BookmarkStore.OtherFolder));
+            move.DropDownItems.Add(new ToolStripSeparator());
+            move.DropDownItems.Add(MenuEntry("Nowy folder…", () =>
+            {
+                var name = AskFolderName();
+                if (name != null) _bookmarks.SetFolder(bm, name);
+            }, null, IconKind.Plus));
+            menu.Items.Add(move);
+
             menu.Items.Add(new ToolStripSeparator());
             menu.Items.Add(MenuEntry("Usuń zakładkę", () => _bookmarks.Remove(bm.Url), null, IconKind.Close));
+            menu.Show(pos);
+        };
+
+        _bookmarkBar.FolderRequested += (folder, pos) =>
+        {
+            var menu = NewMenu();
+            foreach (var bm in _bookmarks.Items.Where(b => b.Folder == folder)) menu.Items.Add(BookmarkItem(bm));
+            if (menu.Items.Count == 0) menu.Items.Add(MenuEntry("Folder jest pusty", () => { }));
+            menu.Show(pos);
+        };
+
+        _bookmarkBar.FolderContextRequested += (folder, pos) =>
+        {
+            var menu = NewMenu();
+            menu.Items.Add(MenuEntry("Otwórz wszystkie w nowych kartach", () =>
+            {
+                foreach (var bm in _bookmarks.Items.Where(b => b.Folder == folder).ToList()) AddTab(bm.Url, true);
+            }, null, IconKind.Plus));
+            menu.Items.Add(new ToolStripSeparator());
+            menu.Items.Add(MenuEntry("Usuń folder (zakładki wracają na pasek)", () =>
+            {
+                foreach (var bm in _bookmarks.Items.Where(b => b.Folder == folder).ToList()) _bookmarks.SetFolder(bm, "");
+            }, null, IconKind.Close));
             menu.Show(pos);
         };
 
         _bookmarkBar.OverflowRequested += (rest, pos) =>
         {
             var menu = NewMenu();
-            foreach (var bm in rest)
+            foreach (var entry in rest)
             {
-                var b = bm;
-                var title = string.IsNullOrWhiteSpace(b.Title) ? b.Url : b.Title;
-                if (title.Length > 48) title = title[..48] + "…";
-                menu.Items.Add(MenuEntry(title, () => { if (Current != null) NavigateTab(Current, b.Url); }));
+                if (entry.Bookmark != null)
+                {
+                    menu.Items.Add(BookmarkItem(entry.Bookmark));
+                }
+                else if (entry.Folder != null)
+                {
+                    var folder = entry.Folder;
+                    var sub = SubMenu(folder, IconKind.Folder);
+                    foreach (var bm in _bookmarks.Items.Where(b => b.Folder == folder)) sub.DropDownItems.Add(BookmarkItem(bm));
+                    menu.Items.Add(sub);
+                }
             }
             menu.Show(pos);
         };
+
+        _bookmarkBar.UrlDropped += url =>
+        {
+            if (_bookmarks.Contains(url)) return;
+            var title = Current != null && Current.Url == url && !string.IsNullOrWhiteSpace(Current.Title)
+                ? Current.Title
+                : IconCache.HostOf(url);
+            _bookmarks.Add(title, url);
+            UpdateStar();
+        };
+
+        _bookmarkBar.DroppedOnFolder += (bm, folder) => _bookmarks.SetFolder(bm, folder);
     }
 
     // ======================================================================
@@ -432,9 +570,10 @@ window.addEventListener('keydown',function(e){
         _current = next;
         next.View.Visible = true;
         SetMemoryLevel(next, true);
-        PostAnim(next, WindowState != FormWindowState.Minimized);
+        PostAnim(next, AnimAllowed);
         _tabStrip.SelectedIndex = index;
         UpdateUi();
+        UpdateAddress(true);   // przy zmianie karty adres zawsze pokazuje adres TEJ karty (pusty na nowej)
 
         if (next.Ready && !next.IsStart) next.View.Focus();
         else if (next.Ready && next.IsStart) FocusAddress();
@@ -458,7 +597,7 @@ window.addEventListener('keydown',function(e){
         _tabs.RemoveAt(index);
         _tabStrip.RemoveAt(index);
         _content.Controls.Remove(tab.View);
-        tab.Item.Icon?.Dispose();
+        // ikonę karty zwalnia pasek kart po zakończeniu animacji zamykania (patrz TabStrip.ReleaseIcon)
 
         // usuwanie kontrolki poza obsługą jej własnych zdarzeń
         BeginInvoke(new Action(() =>
@@ -590,6 +729,17 @@ window.addEventListener('keydown',function(e){
         s.IsPasswordAutosaveEnabled = true;   // wbudowany menedżer haseł Chromium
         s.IsGeneralAutofillEnabled = true;    // autouzupełnianie formularzy
 
+        // ikony stron dla kafelków: strona startowa widzi tylko folder Icons
+        try
+        {
+            Directory.CreateDirectory(IconCache.Dir);
+            core.SetVirtualHostNameToFolderMapping(IconCache.Host, IconCache.Dir, CoreWebView2HostResourceAccessKind.DenyCors);
+        }
+        catch
+        {
+            // bez tego kafelki pokażą litery
+        }
+
         // własne zdjęcie tapety: tylko folder Wallpaper jest widoczny dla strony startowej
         try
         {
@@ -704,6 +854,10 @@ window.addEventListener('keydown',function(e){
                 if (colon > 0 && rest[..colon] == PageToken.Value && !tab.Closed)
                     NavigateTo(rest[(colon + 1)..], tab);
             }
+            else if (msg.StartsWith("tile:", StringComparison.Ordinal))
+            {
+                HandleTileMessage(tab, msg);
+            }
             else if (msg.StartsWith("{", StringComparison.Ordinal))
             {
                 HandleSettingsMessage(tab, msg);
@@ -748,22 +902,30 @@ window.addEventListener('keydown',function(e){
             if (stream == null || tab.Closed) return;
 
             using var raw = Image.FromStream(stream);
+            if (raw.Width < 1 || raw.Height < 1) return;
             var bmp = new Bitmap(32, 32);
             using (var g = Graphics.FromImage(bmp))
             {
                 g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
                 g.DrawImage(raw, 0, 0, 32, 32);
             }
+            if (tab.Kind == PageKind.Web) IconCache.Save(core.Source, bmp);
             SetTabIcon(tab, bmp);
         }
-        catch
+        catch (Exception ex)
         {
-            // brak ikony strony to nie błąd
+            // brak ikony strony to nie błąd; zapisujemy tylko do dziennika (bez komunikatu)
+            ErrorLog.Paint(ex, "ikona strony");
         }
     }
 
     private void SetTabIcon(BrowserTab tab, Image? icon)
     {
+        if (tab.Closed)
+        {
+            icon?.Dispose();
+            return;
+        }
         var old = tab.Item.Icon;
         tab.Item.Icon = icon;
         old?.Dispose();
@@ -825,7 +987,7 @@ window.addEventListener('keydown',function(e){
         tab.Kind = PageKind.Start;
         tab.PendingKind = PageKind.Start;
         tab.Title = "";
-        tab.Core.NavigateToString(StartPage.Build(_settings, _bookmarks));
+        tab.Core.NavigateToString(StartPage.Build(_settings, _tiles, _theme));
         UpdateTabItem(tab);
         if (tab == _current) UpdateUi();
     }
@@ -836,7 +998,7 @@ window.addEventListener('keydown',function(e){
         tab.Kind = PageKind.Settings;
         tab.PendingKind = PageKind.Settings;
         tab.Title = "Ustawienia";
-        tab.Core.NavigateToString(SettingsPage.Build(_settings, _theme));
+        tab.Core.NavigateToString(SettingsPage.Build(_settings, _theme, _update));
         UpdateTabItem(tab);
         if (tab == _current) UpdateUi();
     }
@@ -1137,10 +1299,78 @@ window.addEventListener('keydown',function(e){
 
     private void ShowAbout()
     {
-        MessageBox.Show(this,
-            $"{AppInfo.Name} {AppInfo.Version}\n\nProfil: {Profiles.Current}\nSilnik: Chromium (Microsoft Edge WebView2)\n\n" +
-            "Blokada reklam używa podstawowej listy domen reklamowych i trackerów.",
-            "O programie", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        using var about = new AboutForm(_theme, _update, () => Application.Exit());
+        about.ShowDialog(this);
+    }
+
+    private void OpenLogFolder()
+    {
+        try
+        {
+            Directory.CreateDirectory(ErrorLog.Dir);
+            Process.Start(new ProcessStartInfo("explorer.exe", $"\"{ErrorLog.Dir}\"") { UseShellExecute = true });
+        }
+        catch
+        {
+            // nic więcej nie zrobimy
+        }
+    }
+
+    // ======================================================================
+    //  Kafelki strony startowej
+    // ======================================================================
+
+    private void HandleTileMessage(BrowserTab tab, string msg)
+    {
+        // "tile:<token>:<polecenie>[:<adres>]"
+        if (!tab.IsStart || tab.Closed) return;
+        var parts = msg.Split(':', 4);
+        if (parts.Length < 3 || parts[1] != PageToken.Value) return;
+        var command = parts[2];
+        var url = parts.Length > 3 ? parts[3] : "";
+
+        BeginInvoke(new Action(() =>
+        {
+            try
+            {
+                switch (command)
+                {
+                    case "add":
+                    {
+                        var r = FieldsDialog.Ask(this, _theme, "Dodaj kafelek", "Dodaj", ("Nazwa", ""), ("Adres strony", "https://"));
+                        if (r != null && !_tiles.Add(r[0], r[1]))
+                            _toast.ShowToast("Nie udało się dodać kafelka: adres jest niepoprawny albo kafelek już istnieje.");
+                        break;
+                    }
+                    case "edit":
+                    {
+                        var tile = _tiles.Items.FirstOrDefault(t => t.Url == url);
+                        if (tile == null) break;
+                        var r = FieldsDialog.Ask(this, _theme, "Edytuj kafelek", "Zapisz", ("Nazwa", tile.Title), ("Adres strony", tile.Url));
+                        if (r != null && !_tiles.Update(tile.Url, r[0], r[1]))
+                            _toast.ShowToast("Nie udało się zapisać: adres jest niepoprawny.");
+                        break;
+                    }
+                    case "remove":
+                    {
+                        var tile = _tiles.Items.FirstOrDefault(t => t.Url == url);
+                        if (tile == null) break;
+                        var copy = new Tile { Title = tile.Title, Url = tile.Url };
+                        _tiles.Remove(tile.Url);
+                        _toast.ShowToast("Usunięto kafelek „" + copy.Title + "”.", "Cofnij", () => _tiles.Add(copy.Title, copy.Url));
+                        break;
+                    }
+                    case "new":
+                        if (Uri.TryCreate(url, UriKind.Absolute, out var u) && (u.Scheme == "http" || u.Scheme == "https"))
+                            AddTab(url, true);
+                        break;
+                }
+            }
+            catch (Exception ex)
+            {
+                ErrorLog.Report(ex, "kafelki");
+            }
+        }));
     }
 
     // ======================================================================
@@ -1284,7 +1514,7 @@ window.addEventListener('keydown',function(e){
         {
             try
             {
-                var json = "{\"t\":\"state\",\"s\":" + SettingsPage.StateJson(_settings, _theme, errorKey, errorMessage) + "}";
+                var json = "{\"t\":\"state\",\"s\":" + SettingsPage.StateJson(_settings, _theme, _update, errorKey, errorMessage) + "}";
                 tab.Core!.PostWebMessageAsJson(json);
             }
             catch
@@ -1339,7 +1569,7 @@ window.addEventListener('keydown',function(e){
             case "Wallpaper":
             {
                 var wall = value.GetString();
-                if (wall is "breezy" or "zmierzch" or "las" or "grafit" or "poranek") _settings.Wallpaper = wall;
+                if (wall is "auto" or "breezy" or "niebo" or "zmierzch" or "las" or "grafit" or "poranek") _settings.Wallpaper = wall;
                 else if (wall == "photo" && StartPage.WallpaperFile() != null) _settings.Wallpaper = "photo";
                 break;
             }
@@ -1442,6 +1672,9 @@ window.addEventListener('keydown',function(e){
                 break;
             }
             case "clearData": _ = ClearDataFromSettingsAsync(); break;
+            case "openLogs": OpenLogFolder(); break;
+            case "checkUpdate": _ = _update.CheckAsync(); break;
+            case "installUpdate": _ = InstallUpdateAsync(); break;
             case "openData":
                 try
                 {
@@ -1483,6 +1716,18 @@ window.addEventListener('keydown',function(e){
         _settings.Save();
         ApplyAllSettings();
         SyncSettingsTabs();
+    }
+
+    private async Task InstallUpdateAsync()
+    {
+        try
+        {
+            if (await _update.InstallAsync()) Application.Exit();
+        }
+        catch (Exception ex)
+        {
+            ErrorLog.Report(ex, "instalowanie aktualizacji");
+        }
     }
 
     private async Task ClearDataFromSettingsAsync()

@@ -5,18 +5,21 @@
 <title>Ustawienia</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
-:root{--bg:#07101f;--panel:#0d1a33;--panel2:#12223f;--line:rgba(255,255,255,.09);--text:#e8eefa;--dim:#8fa1bf;
-  --accent:#4da6ff;--on:#04122b;--danger:#ff6b6b;color-scheme:dark}
+:root{--bg:#0b3f4c;--panel:#0f5060;--panel2:#136678;--line:rgba(255,255,255,.14);--text:#eafbfa;--dim:#a4d6d5;
+  --accent:#2dd4cf;--on:#06242c;--danger:#ff6b6b;--hover:rgba(255,255,255,.07);--swoff:rgba(255,255,255,.22);--thumb:rgba(255,255,255,.22);
+  --accent-soft:rgba(45,212,207,.18);--ring:rgba(45,212,207,.28);--btnhover:#1a7a8f;--glow1:rgba(45,212,207,.16);--glow2:rgba(94,234,212,.10);
+  --shadow:0 10px 30px rgba(0,0,0,.18);color-scheme:dark}
+%%ROOTCSS%%
 *{box-sizing:border-box}
 html{background:var(--bg);scroll-behavior:smooth}
 html,body{margin:0}
-body{font-family:"Segoe UI",system-ui,sans-serif;color:var(--text);
-  background:radial-gradient(900px 500px at 85% -10%,rgba(37,99,235,.20),transparent 70%),
-             radial-gradient(700px 500px at 0% 100%,rgba(30,70,160,.18),transparent 70%),var(--bg);
+body{font-family:"Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;color:var(--text);
+  background:radial-gradient(900px 500px at 85% -10%,var(--glow1),transparent 70%),
+             radial-gradient(700px 500px at 0% 100%,var(--glow2),transparent 70%),var(--bg);
   background-attachment:fixed;min-height:100vh}
 ::-webkit-scrollbar{width:10px}
 ::-webkit-scrollbar-track{background:transparent}
-::-webkit-scrollbar-thumb{background:rgba(255,255,255,.14);border-radius:10px;border:2px solid transparent;background-clip:content-box}
+::-webkit-scrollbar-thumb{background:var(--thumb);border-radius:10px;border:2px solid transparent;background-clip:content-box}
 
 .layout{display:grid;grid-template-columns:260px minmax(0,1fr);max-width:1100px;margin:0 auto}
 nav{position:sticky;top:0;height:100vh;padding:36px 20px;display:flex;flex-direction:column;gap:6px}
@@ -26,16 +29,16 @@ nav{position:sticky;top:0;height:100vh;padding:36px 20px;display:flex;flex-direc
 .brand small{display:block;color:var(--dim);font-size:12px;margin-top:2px}
 nav a{display:block;padding:11px 16px;border-radius:14px;color:var(--dim);text-decoration:none;font-size:15px;cursor:pointer;
   transition:background-color .15s ease,color .15s ease}
-nav a:hover{background:rgba(255,255,255,.06);color:var(--text)}
-nav a.on{background:rgba(77,166,255,.16);color:var(--text);box-shadow:inset 3px 0 0 var(--accent)}
+nav a:hover{background:var(--hover);color:var(--text)}
+nav a.on{background:var(--accent-soft);color:var(--text);box-shadow:inset 3px 0 0 var(--accent)}
 
 main{padding:36px 28px 120px 8px}
 h1{font-size:30px;margin:0 0 6px}
 .lead{color:var(--dim);margin:0 0 34px}
 section{margin-bottom:44px;scroll-margin-top:24px}
 section>h2{font-size:20px;margin:0 0 16px;font-weight:650}
-.card{background:var(--panel);border:1px solid var(--line);border-radius:22px;padding:8px 26px}
-.row{display:flex;align-items:center;justify-content:space-between;gap:24px;padding:20px 0;border-bottom:1px solid var(--line)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:24px;padding:8px 28px;box-shadow:var(--shadow)}
+.row{display:flex;align-items:center;justify-content:space-between;gap:24px;padding:22px 0;border-bottom:1px solid var(--line)}
 .row:last-child{border-bottom:0}
 .row.col{flex-direction:column;align-items:stretch;gap:16px}
 .lbl b{display:block;font-size:15px;font-weight:600}
@@ -46,9 +49,9 @@ section>h2{font-size:20px;margin:0 0 16px;font-weight:650}
 /* Przełącznik */
 .sw{position:relative;display:inline-block;width:50px;height:28px;flex:none}
 .sw input{position:absolute;opacity:0;inset:0;width:100%;height:100%;margin:0;cursor:pointer;z-index:1}
-.sw span{position:absolute;inset:0;border-radius:28px;background:rgba(255,255,255,.14);transition:background-color .18s ease}
+.sw span{position:absolute;inset:0;border-radius:28px;background:var(--swoff);transition:background-color .2s ease}
 .sw span::after{content:"";position:absolute;left:3px;top:3px;width:22px;height:22px;border-radius:50%;background:#fff;
-  transition:transform .18s ease;box-shadow:0 1px 4px rgba(0,0,0,.35)}
+  transition:transform .22s cubic-bezier(.3,1.4,.5,1);box-shadow:0 1px 4px rgba(0,0,0,.35)}
 .sw input:checked+span{background:var(--accent)}
 .sw input:checked+span::after{transform:translateX(22px)}
 .sw input:focus-visible+span{outline:2px solid var(--accent);outline-offset:3px}
@@ -56,9 +59,9 @@ section>h2{font-size:20px;margin:0 0 16px;font-weight:650}
 /* Pola */
 input[type=text],select{height:42px;min-width:230px;padding:0 16px;border-radius:14px;border:1px solid var(--line);background:var(--panel2);
   color:var(--text);font:inherit;font-size:14px;outline:0;transition:border-color .15s ease,box-shadow .15s ease}
-input[type=text]:focus,select:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(77,166,255,.22)}
+input[type=text]:focus,select:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--ring)}
 input[type=text]:disabled{opacity:.45}
-select option{background:#0d1a33;color:var(--text)}
+select option{background:var(--panel);color:var(--text)}
 input[readonly]{opacity:.85}
 .wide{min-width:300px}
 input[type=color]{width:46px;height:42px;padding:3px;border-radius:14px;border:1px solid var(--line);background:var(--panel2);cursor:pointer}
@@ -67,26 +70,32 @@ input[type=color]::-webkit-color-swatch{border:0;border-radius:10px}
 
 button{height:42px;padding:0 18px;border-radius:14px;border:1px solid var(--line);background:var(--panel2);color:var(--text);
   font:inherit;font-size:14px;cursor:pointer;transition:background-color .15s ease,border-color .15s ease}
-button:hover{background:#1a2e52;border-color:rgba(255,255,255,.2)}
+button:hover{background:var(--btnhover);border-color:var(--accent)}
 button.primary{background:var(--accent);border-color:transparent;color:var(--on);font-weight:600}
 button.primary:hover{filter:brightness(1.1);background:var(--accent)}
 button.danger{border-color:rgba(255,107,107,.45);color:var(--danger)}
+.upd{display:flex;flex-direction:column;align-items:flex-end;gap:8px}
+.upd .st{color:var(--dim);font-size:13px;max-width:360px;text-align:right}
+.upd .st.ok{color:var(--accent)}
+.upd .st.bad{color:var(--danger)}
+.upd .pg{width:260px;height:6px;border-radius:6px;background:var(--hover);overflow:hidden;display:none}
+.upd .pg i{display:block;height:100%;width:0;background:var(--accent);border-radius:6px;transition:width .2s ease}
 button.danger:hover{background:rgba(255,107,107,.12)}
 button.danger.armed{background:var(--danger);color:#2a0606;border-color:transparent;font-weight:600}
 
 /* Przyciski wyboru (segmenty) */
 .seg{display:inline-flex;padding:4px;gap:4px;border-radius:16px;background:var(--panel2);border:1px solid var(--line)}
 .seg button{height:34px;border:0;background:transparent;border-radius:12px;padding:0 16px;color:var(--dim)}
-.seg button:hover{background:rgba(255,255,255,.06);color:var(--text)}
+.seg button:hover{background:var(--hover);color:var(--text)}
 .seg button.on{background:var(--accent);color:var(--on);font-weight:600}
 
 /* Karty motywów i tapet */
 .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:12px}
 .pick{display:flex;flex-direction:column;gap:8px;padding:8px;border-radius:16px;border:2px solid transparent;background:var(--panel2);
   cursor:pointer;color:var(--text);height:auto;text-align:left;font-size:13px;transition:border-color .15s ease,transform .15s ease}
-.pick:hover{transform:translateY(-2px);background:var(--panel2);border-color:rgba(255,255,255,.18)}
+.pick:hover{transform:translateY(-2px);background:var(--panel2);border-color:var(--line)}
 .pick.on{border-color:var(--accent)}
-.pick .pv{height:58px;border-radius:11px;border:1px solid rgba(255,255,255,.10)}
+.pick .pv{height:58px;border-radius:11px;border:1px solid var(--line)}
 .pick .nm{padding:0 4px 2px}
 .pv.th{display:grid;grid-template-rows:14px 1fr;overflow:hidden}
 .pv.th i{display:block}
@@ -94,7 +103,7 @@ button.danger.armed{background:var(--danger);color:#2a0606;border-color:transpar
 
 .about{color:var(--dim);font-size:13.5px;line-height:1.7;padding:6px 0 18px}
 .about b{color:var(--text);font-weight:600}
-.saved{position:fixed;right:24px;bottom:22px;background:var(--panel2);border:1px solid var(--line);border-radius:14px;padding:10px 16px;
+.saved{position:fixed;right:24px;bottom:22px;box-shadow:var(--shadow);background:var(--panel2);border:1px solid var(--line);border-radius:14px;padding:10px 16px;
   font-size:13px;color:var(--dim);opacity:0;transform:translateY(6px);transition:opacity .2s ease,transform .2s ease;pointer-events:none}
 .saved.show{opacity:1;transform:none}
 @media (max-width:820px){.layout{grid-template-columns:1fr}nav{position:static;height:auto;flex-direction:row;flex-wrap:wrap;padding:18px}.brand{display:none}main{padding:8px 18px 100px}}
@@ -132,7 +141,7 @@ button.danger.armed{background:var(--danger);color:#2a0606;border-color:transpar
         <div class="cards" id="themes"></div>
       </div>
       <div class="row col">
-        <div class="lbl"><b>Tapeta strony startowej</b><span>Gradient w tle nowej karty.</span></div>
+        <div class="lbl"><b>Tapeta strony startowej</b><span>„Zgodna z motywem” zmienia się razem z motywem. Możesz wybrać inną tapetę albo własne zdjęcie.</span></div>
         <div class="cards" id="walls"></div>
         <div class="ctl"><button id="pickPhoto" type="button">Wybierz zdjęcie…</button><span class="photoinfo" id="photoInfo"></span></div>
       </div>
@@ -233,6 +242,14 @@ button.danger.armed{background:var(--danger);color:#2a0606;border-color:transpar
         <button id="openData" type="button">Otwórz folder</button>
       </div>
       <div class="row">
+        <div class="lbl"><b>Aktualizacje</b><span>Najnowsze wydanie z GitHuba. Instalacja jednym kliknięciem, dane i ustawienia zostają.</span></div>
+        <div class="upd"><button id="checkUpdate" type="button" class="primary">Sprawdź aktualizacje</button><div class="st" id="updText"></div><div class="pg" id="updPg"><i></i></div></div>
+      </div>
+      <div class="row">
+        <div class="lbl"><b>Dziennik błędów</b><span>Gdyby coś poszło nie tak, szczegóły są zapisane w pliku.</span></div>
+        <button id="openLogs" type="button">Otwórz folder dziennika</button>
+      </div>
+      <div class="row">
         <div class="lbl"><b>Przywróć domyślne</b><span>Wszystkie ustawienia wracają do wartości początkowych. Zakładki, historia i hasła zostają.</span></div>
         <button id="reset" type="button" class="danger">Przywróć domyślne</button>
       </div>
@@ -264,14 +281,18 @@ function spy(){
 window.addEventListener('scroll',spy,{passive:true});window.addEventListener('resize',spy);
 
 /* Karty motywów i tapet */
-var WALLS=[
- ['breezy','Breezy','linear-gradient(172deg,#040b1d,#081a3a 46%,#0b2a5b)'],
- ['zmierzch','Zmierzch','linear-gradient(172deg,#0d1030,#1a1745 40%,#3a2250)'],
- ['las','Las','linear-gradient(172deg,#04140e,#0f3a2a 60%,#0b2f3a)'],
- ['grafit','Grafit','linear-gradient(172deg,#0f1114,#1f2329)'],
- ['poranek','Poranek','linear-gradient(172deg,#bfe3fb,#ffffff)'],
- ['photo','Własne zdjęcie','repeating-linear-gradient(45deg,#1b2a47 0 10px,#223357 10px 20px)']
-];
+var WALLBG={
+ breezy:'linear-gradient(172deg,#1fb9b3,#0f8f9b 45%,#0a5a78)',
+ niebo:'linear-gradient(172deg,#8fd0f5,#cfeaff 55%,#f4faff)',
+ jasny:'linear-gradient(172deg,#f7f9fc,#e9eef5)',
+ szklo:'linear-gradient(155deg,#0f3350,#12597a 50%,#0f766e)',
+ zmierzch:'linear-gradient(172deg,#0d1030,#1a1745 40%,#3a2250)',
+ las:'linear-gradient(172deg,#04140e,#0f3a2a 60%,#0b2f3a)',
+ grafit:'linear-gradient(172deg,#0f1114,#1f2329)',
+ poranek:'linear-gradient(172deg,#bfe3fb,#ffffff)',
+ photo:'repeating-linear-gradient(45deg,#1b4a55 0 10px,#235b68 10px 20px)'
+};
+var WALLS=[['auto','Zgodna z motywem'],['breezy','Breezy'],['niebo','Niebo'],['zmierzch','Zmierzch'],['las','Las'],['grafit','Grafit'],['poranek','Poranek'],['photo','Własne zdjęcie']];
 function pick(parent,items,current,onPick){
   parent.innerHTML='';
   items.forEach(function(it){
@@ -291,12 +312,29 @@ function fill(sel,items,value){
   sel.value=value;
 }
 
+function applyPalette(p){
+  if(!p)return;
+  var st=document.documentElement.style;
+  Object.keys(p).forEach(function(k){if(k==='scheme')st.colorScheme=p[k];else st.setProperty(k,p[k])});
+}
+function renderUpdate(){
+  var u=S.update||{state:'Idle',text:''},b=$('checkUpdate'),t=$('updText'),pg=$('updPg');
+  var busy=u.state==='Checking'||u.state==='Downloading'||u.state==='Installing';
+  b.disabled=busy;
+  b.textContent=u.state==='Available'?(u.canInstall?'Pobierz i zainstaluj':'Otwórz stronę wydania'):u.state==='Checking'?'Sprawdzam…':u.state==='Downloading'?'Pobieram…':u.state==='Installing'?'Instaluję…':'Sprawdź aktualizacje';
+  t.textContent=u.text||'';
+  t.className='st'+(u.state==='UpToDate'||u.state==='Available'?' ok':u.state==='Error'?' bad':'');
+  pg.style.display=u.state==='Downloading'?'block':'none';
+  pg.firstChild.style.width=Math.round((u.progress||0)*100)+'%';
+}
 function render(){
+  applyPalette(S.palette);
   document.documentElement.style.setProperty('--accent',S.AccentColor||S.themeAccent);
   document.documentElement.style.setProperty('--on',S.onAccent);
+  renderUpdate();
   pick($('themes'),S.themes.map(function(t){return{id:t.name,name:t.name,cls:'th',
     html:'<i style="background:'+t.bar+'"></i><i style="background:'+t.page+'"><i style="display:block;height:5px;width:60%;margin:8px;border-radius:4px;background:'+t.accent+'"></i></i>'}}),S.Theme,function(id){set('Theme',id)});
-  pick($('walls'),WALLS.map(function(w){return{id:w[0],name:w[1],bg:w[2]}}),S.Wallpaper,function(id){
+  pick($('walls'),WALLS.map(function(w){return{id:w[0],name:w[1],bg:w[0]==='auto'?WALLBG[S.themeWallpaper]:WALLBG[w[0]]}}),S.Wallpaper,function(id){
     if(id==='photo'&&!S.hasPhoto){post({t:'action',a:'pickPhoto'});return}
     set('Wallpaper',id)});
   $('photoInfo').textContent=S.hasPhoto?'Zapisane zdjęcie jest gotowe do użycia.':'';
@@ -339,6 +377,9 @@ $('pickFolder').addEventListener('click',function(){post({t:'action',a:'pickFold
 $('newProfile').addEventListener('click',function(){post({t:'action',a:'newProfile'})});
 $('clearData').addEventListener('click',function(){post({t:'action',a:'clearData'})});
 $('openData').addEventListener('click',function(){post({t:'action',a:'openData'})});
+$('openLogs').addEventListener('click',function(){post({t:'action',a:'openLogs'})});
+$('checkUpdate').addEventListener('click',function(){
+  post({t:'action',a:(S.update&&S.update.state==='Available')?'installUpdate':'checkUpdate'})});
 
 /* „Przywróć domyślne”: pierwsze kliknięcie prosi o potwierdzenie, drugie wykonuje */
 var armed=0,armTimer=0;
@@ -353,7 +394,7 @@ $('reset').addEventListener('click',function(){
 /* Odpowiedź programu: pełny, aktualny stan ustawień */
 try{window.chrome.webview.addEventListener('message',function(e){
   var m=e.data;if(typeof m==='string'){try{m=JSON.parse(m)}catch(x){return}}
-  if(m&&m.t==='state'){S=m.s;render();flash()}
+  if(m&&m.t==='state'){var upd=m.s.update;var same=JSON.stringify(Object.assign({},m.s,{update:0}))===JSON.stringify(Object.assign({},S,{update:0}));S=m.s;render();if(!same)flash()}
 })}catch(e){}
 
 render();
