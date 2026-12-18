@@ -24,11 +24,15 @@ internal static class AnimClock
         Timer.Tick += (_, _) => Tick();
     }
 
-    /// <summary>False, gdy Windows ma wyłączone efekty animacji – wtedy zmiany są natychmiastowe.</summary>
+    /// <summary>Przełącznik „Animacje” z Ustawień (wyłączony = wszystko zmienia się od razu).</summary>
+    public static bool UserEnabled { get; set; } = true;
+
+    /// <summary>False, gdy animacje wyłączono w Ustawieniach albo Windows ma wyłączone efekty animacji – wtedy zmiany są natychmiastowe.</summary>
     public static bool Enabled
     {
         get
         {
+            if (!UserEnabled) return false;
             try { return SystemInformation.UIEffectsEnabled; }
             catch { return true; }
         }
@@ -93,7 +97,7 @@ internal static class AnimClock
     }
 }
 
-/// <summary>Płynne pojawienie się menu (przezroczystość 0 → 1 w ok. 130 ms).</summary>
+/// <summary>Płynne pojawienie się menu (przezroczystość 0 → 1 w ok. 120 ms). Zawsze kończy z pełną widocznością.</summary>
 internal sealed class MenuFader : IAnimated
 {
     private readonly ToolStripDropDown _menu;
@@ -108,25 +112,46 @@ internal sealed class MenuFader : IAnimated
     {
         if (!AnimClock.Enabled)
         {
-            _menu.Opacity = 1;
+            Finish();
             return;
         }
         _t = 0f;
-        _menu.Opacity = 0.0;
+        TrySet(0.0);
         AnimClock.Request(this);
+    }
+
+    /// <summary>Przed pokazaniem menu: ustawia pełną przezroczystość, żeby nie błysnęło zanim ruszy animacja.</summary>
+    public void Prime() => TrySet(0.0);
+
+    /// <summary>Menu nigdy nie może zostać półprzezroczyste ani niewidoczne (np. po przerwaniu animacji).</summary>
+    public void Finish() => TrySet(1.0);
+
+    private void TrySet(double opacity)
+    {
+        try
+        {
+            if (!_menu.IsDisposed) _menu.Opacity = opacity;
+        }
+        catch
+        {
+            // menu właśnie się zamyka
+        }
     }
 
     public bool Step(float dt)
     {
-        if (_menu.IsDisposed || !_menu.Visible) return false;
-        _t += dt / 0.13f;
-        if (_t >= 1f)
+        if (_menu.IsDisposed || !_menu.Visible)
         {
-            _menu.Opacity = 1;
+            Finish();
             return false;
         }
-        var e = 1f - (1f - _t) * (1f - _t); // łagodne wyhamowanie
-        _menu.Opacity = e;
+        _t += dt / 0.12f;
+        if (_t >= 1f)
+        {
+            Finish();
+            return false;
+        }
+        TrySet(1f - (1f - _t) * (1f - _t)); // łagodne wyhamowanie
         return true;
     }
 }

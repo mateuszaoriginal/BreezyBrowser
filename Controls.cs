@@ -41,6 +41,20 @@ internal abstract class ChromeControl : Control
     {
         Gfx.Smooth(g);
         g.Clear(BackFill);
+        PaintSheen(g);
+    }
+
+    /// <summary>
+    /// Delikatny połysk „szarego szkła”: jasne światło u góry paska kart, które łagodnie znika w dół.
+    /// Tylko motywy z Sheen; pasek narzędzi i zakładek są jednolite, żeby łączyły się z aktywną kartą bez szwu.
+    /// </summary>
+    private void PaintSheen(Graphics g)
+    {
+        if (!_theme.Sheen || _theme.Glass || Backdrop != null || OnPill || UseTabBack) return;
+        if (Width < 4 || Height < 4) return;
+        var rect = new Rectangle(0, 0, Width, Math.Max(2, (int)(Height * 0.8f)));
+        using var brush = new LinearGradientBrush(rect, Color.FromArgb(30, 255, 255, 255), Color.FromArgb(0, 255, 255, 255), 90f);
+        g.FillRectangle(brush, rect);
     }
 
     /// <summary>
@@ -206,9 +220,10 @@ internal enum AddressMode { Search, Secure, Insecure }
 /// Pasek adresu w stylu szkła: ikona bezpieczeństwa po lewej, pole tekstowe, przycisk wyszukiwania
 /// i ikona zakładki po prawej. Układ jest stały, więc adres zawsze jest w tym samym miejscu.
 /// </summary>
-internal sealed class AddressBar : ChromeControl
+internal sealed class AddressBar : ChromeControl, IAnimated
 {
     private AddressMode _mode = AddressMode.Search;
+    private float _hoverT, _focusT;
 
     public TextBox Box { get; } = new() { BorderStyle = BorderStyle.None };
     public RoundButton Star { get; } = new() { Icon = IconKind.Bookmark, OnPill = true };
@@ -227,10 +242,20 @@ internal sealed class AddressBar : ChromeControl
         SearchButton.Click += (_, _) => Submitted?.Invoke(Box.Text);
         Box.GotFocus += (_, _) =>
         {
+            AnimClock.Request(this);
             Invalidate();
             BeginInvoke(new Action(() => Box.SelectAll()));
         };
-        Box.LostFocus += (_, _) => Invalidate();
+        Box.LostFocus += (_, _) =>
+        {
+            AnimClock.Request(this);
+            Invalidate();
+        };
+        foreach (Control c in new Control[] { this, Box, Star, SearchButton })
+        {
+            c.MouseEnter += (_, _) => AnimClock.Request(this);
+            c.MouseLeave += (_, _) => AnimClock.Request(this);
+        }
         Box.KeyDown += (_, e) =>
         {
             if (e.KeyCode == Keys.Enter)
@@ -244,6 +269,23 @@ internal sealed class AddressBar : ChromeControl
                 EscapePressed?.Invoke();
             }
         };
+    }
+
+    /// <summary>Płynne przejścia obwódki: najechanie (turkusowo-biała) i fokus (akcent + poświata).</summary>
+    public bool Step(float dt)
+    {
+        if (IsDisposed) return false;
+        var hover = ClientRectangle.Contains(PointToClient(Cursor.Position));
+        var more = AnimClock.Move(ref _hoverT, hover ? 1f : 0f, dt);
+        more |= AnimClock.Move(ref _focusT, Box.Focused ? 1f : 0f, dt);
+        Invalidate();
+        return more;
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing) AnimClock.Cancel(this);
+        base.Dispose(disposing);
     }
 
     public AddressMode Mode
@@ -293,18 +335,24 @@ internal sealed class AddressBar : ChromeControl
 
         var inset = 3f * Sc; // miejsce na poświatę
         var rect = new RectangleF(inset, inset, Width - 2f * inset, Height - 2f * inset);
-        var focused = Box.Focused;
         var radius = Gfx.Rad(rect.Height / 2f);
         using var path = Gfx.Round(rect, radius);
+        var f = _focusT;
+        var h = _hoverT * (1f - f);
 
-        if (focused)
+        if (f > 0.01f)
         {
             // miękka poświata w kolorze akcentu (trzy cienkie obrysy o malejącej przezroczystości)
             foreach (var (w, a) in new[] { (6f, 22), (4f, 34), (2.5f, 50) })
             {
-                using var glow = new Pen(Color.FromArgb(a, Theme.Accent), w * Sc) { LineJoin = LineJoin.Round };
+                using var glow = new Pen(AnimClock.Fade(Color.FromArgb(a, Theme.Accent), f), w * Sc) { LineJoin = LineJoin.Round };
                 g.DrawPath(glow, path);
             }
+        }
+        else if (h > 0.01f)
+        {
+            using var halo = new Pen(AnimClock.Fade(Color.FromArgb(26, Theme.Accent), h), 4f * Sc) { LineJoin = LineJoin.Round };
+            g.DrawPath(halo, path);
         }
 
         using (var fill = new SolidBrush(Theme.Pill)) g.FillPath(fill, path);
@@ -321,9 +369,10 @@ internal sealed class AddressBar : ChromeControl
             g.Restore(state);
         }
 
-        var borderColor = focused ? Theme.Accent
-            : Theme.Dark ? Color.FromArgb(70, 255, 255, 255) : Theme.PillBorder;
-        using (var border = new Pen(borderColor, focused ? 1.5f * Sc : 1f))
+        // obwódka: spokojna → turkusowo-biała przy najechaniu → akcent przy fokusie
+        var rest = Theme.Dark ? Color.FromArgb(70, 255, 255, 255) : Theme.PillBorder;
+        var borderColor = Theme.Mix(Theme.Mix(rest, Theme.HoverBorder, h), Theme.Accent, f);
+        using (var border = new Pen(borderColor, (1f + 0.5f * f) * Sc))
             g.DrawPath(border, path);
 
         // ikona bezpieczeństwa: kłódka (https), ostrzeżenie (http) albo lupa (strona startowa, puste)
@@ -450,6 +499,8 @@ internal sealed class TabStrip : ChromeControl, IAnimated
         public string Title { get; set; } = "Nowa karta";
         public Image? Icon { get; set; }
         public bool Loading { get; set; }
+        /// <summary>Karta wewnętrzna (nowa karta, ustawienia): zamiast ikony strony pokazuje ikonę Breezy.</summary>
+        public bool UseAppIcon { get; set; }
 
         // stan animacji (tylko dla paska)
         internal float X, W, Alpha, HoverT, ActiveT, TargetX, TargetW;
@@ -470,6 +521,8 @@ internal sealed class TabStrip : ChromeControl, IAnimated
     private Item? _drag;
     private bool _dragging;
     private float _dragOffset, _downX;
+    private string _shape = "rounded";
+    private int _topGap = 8;
 
     public event Action<int>? TabSelected;
     public event Action<int>? TabCloseRequested;
@@ -524,6 +577,38 @@ internal sealed class TabStrip : ChromeControl, IAnimated
             Invalidate();
         }
     }
+
+    /// <summary>Kształt kart: rounded (zaokrąglone), soft (lekko zaokrąglone), square (prostokątne).</summary>
+    public string Shape
+    {
+        get => _shape;
+        set
+        {
+            if (_shape == value) return;
+            _shape = value;
+            Invalidate();
+        }
+    }
+
+    /// <summary>Odstęp kart od górnej krawędzi okna w pikselach (bez skalowania DPI).</summary>
+    public int TopGap
+    {
+        get => _topGap;
+        set
+        {
+            var v = Math.Clamp(value, 0, 14);
+            if (_topGap == v) return;
+            _topGap = v;
+            ComputeTargets(true);
+            Invalidate();
+        }
+    }
+
+    /// <summary>Wysokość paska potrzebna na kartę o wygodnej wysokości i wybrany odstęp od góry.</summary>
+    public int PreferredHeight => (int)Math.Round((_topGap + 44) * Sc);
+
+    private float CornerRadius => _shape switch { "square" => 2f, "soft" => 8f, _ => 15f } * Sc;
+    private float FlareSize => _shape switch { "square" => 0f, "soft" => 5f, _ => 8f } * Sc;
 
     public void Insert(int index, Item item)
     {
@@ -583,17 +668,17 @@ internal sealed class TabStrip : ChromeControl, IAnimated
 
     // ---------- układ ----------
 
-    private float TabsLeft => 44f * Sc;
+    private float TabsLeft => 46f * Sc;
     private float CaptionWidth => 46f * Sc;
-    private float TabTop => (_maximized ? 3f : 6f) * Sc;
-    private float PlusSize => 30f * Sc;
-    private float TabGap => 4f * Sc;
+    private float TabTop => _topGap * Sc;
+    private float PlusSize => 32f * Sc;
+    private float TabGap => 6f * Sc;
 
     private float TabWidth()
     {
         if (_items.Count == 0) return 0f;
         var avail = Width - TabsLeft - 3f * CaptionWidth - PlusSize - 50f * Sc;
-        return Math.Clamp(avail / _items.Count - TabGap, 40f * Sc, 240f * Sc);
+        return Math.Clamp(avail / _items.Count - TabGap, 40f * Sc, 268f * Sc);
     }
 
     /// <summary>Wylicza, gdzie ma stać każda karta. Z snap=true karty od razu stają na miejscu (bez animacji).</summary>
@@ -843,9 +928,18 @@ internal sealed class TabStrip : ChromeControl, IAnimated
 
         if (a > 0.01f)
         {
-            using var path = TabPath(r, Gfx.Rad(10f * Sc), Theme.Glass ? 0f : 7f * Sc);
+            using var path = TabPath(r, Math.Max(1f, Gfx.Rad(CornerRadius)), Theme.Glass ? 0f : FlareSize);
             using var fill = new SolidBrush(AnimClock.Fade(Theme.TabActive, a * alpha));
             g.FillPath(fill, path);
+            if (Theme.Sheen)
+            {
+                // jasny połysk szkła u góry aktywnej karty
+                var state = g.Save();
+                g.SetClip(new RectangleF(r.X, r.Y, r.Width, r.Height * 0.45f));
+                using var shine = new SolidBrush(AnimClock.Fade(Color.FromArgb(22, 255, 255, 255), a * alpha));
+                g.FillPath(shine, path);
+                g.Restore(state);
+            }
 
             // cienka linia w kolorze akcentu u góry – aktywna karta jest wyraźnie widoczna w każdym motywie
             if (r.Width > 36f * Sc)
@@ -858,12 +952,14 @@ internal sealed class TabStrip : ChromeControl, IAnimated
         if (h > 0.01f)
         {
             var hr = new RectangleF(r.X, r.Y, r.Width, r.Height - 6f * Sc);
-            using var path = Gfx.Round(hr, Gfx.Rad(9f * Sc));
+            using var path = Gfx.Round(hr, Math.Max(1f, Gfx.Rad(CornerRadius * 0.92f)));
             using var fill = new SolidBrush(AnimClock.Fade(Theme.TabHover, h * alpha));
             g.FillPath(fill, path);
-            // delikatna poświata w kolorze akcentu przy najechaniu
-            using var glow = new Pen(AnimClock.Fade(Color.FromArgb(70, Theme.Accent), h * alpha), 1.2f * Sc);
-            g.DrawPath(glow, path);
+            // delikatna poświata i cienka turkusowo-biała obwódka przy najechaniu
+            using var halo = new Pen(AnimClock.Fade(Color.FromArgb(34, Theme.Accent), h * alpha), 3.2f * Sc) { LineJoin = LineJoin.Round };
+            g.DrawPath(halo, path);
+            using var edge = new Pen(AnimClock.Fade(Color.FromArgb(190, Theme.HoverBorder), h * alpha), 1f);
+            g.DrawPath(edge, path);
         }
         if (a < 0.05f && h < 0.05f && separatorAfter)
         {
@@ -884,6 +980,12 @@ internal sealed class TabStrip : ChromeControl, IAnimated
                 { StartCap = LineCap.Round, EndCap = LineCap.Round };
                 g.DrawArc(pen, icon.X + 2f * Sc, icon.Y + 2f * Sc, s - 4f * Sc, s - 4f * Sc, _angle, 100);
             }
+            else if (item.UseAppIcon && _appIcon != null)
+            {
+                // nowa karta i ustawienia: ikona Breezy (nigdy kółko z kreską)
+                try { DrawImageAlpha(g, _appIcon, icon, alpha); }
+                catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or System.Runtime.InteropServices.ExternalException) { }
+            }
             else if (item.Icon != null)
             {
                 try
@@ -892,16 +994,10 @@ internal sealed class TabStrip : ChromeControl, IAnimated
                 }
                 catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or System.Runtime.InteropServices.ExternalException)
                 {
-                    item.Icon = null; // uszkodzona lub zwolniona ikona: karta dostaje ikonę zastępczą
+                    item.Icon = null; // uszkodzona lub zwolniona ikona: karta zostaje bez ikony
                 }
             }
-            else
-            {
-                using var pen = new Pen(AnimClock.Fade(Theme.TextDim, alpha), 1.4f * Sc);
-                var c = RectangleF.Inflate(icon, -2f * Sc, -2f * Sc);
-                g.DrawEllipse(pen, c);
-                g.DrawLine(pen, c.X, c.Y + c.Height / 2f, c.Right, c.Y + c.Height / 2f);
-            }
+            // strona bez ikony (jeszcze się ładuje albo jej nie ma): miejsce zostaje puste, ikona pojawi się po załadowaniu
         }
 
         var closeAmount = Math.Max(a, item.HoverT);
@@ -934,29 +1030,30 @@ internal sealed class TabStrip : ChromeControl, IAnimated
     {
         if (_drag == null) return;
         var from = _items.IndexOf(_drag);
-        if (from < 0) return;
+        if (from < 0 || _items.Count == 0) return;
 
+        var slot = TabWidth() + TabGap;                  // szerokość jednego miejsca na pasku (karta + odstęp)
         var minX = TabsLeft;
-        var maxX = Math.Max(minX, _items[^1].TargetX);
+        var maxX = TabsLeft + slot * (_items.Count - 1); // ostatnie miejsce
         _drag.X = Math.Clamp(mouseX - _dragOffset, minX, maxX);
 
-        // nowe miejsce: tyle kart (poza przeciąganą) leży na lewo od środka przeciąganej
-        var center = _drag.X + _drag.W / 2f;
-        var to = 0;
-        foreach (var it in _items)
-        {
-            if (it != _drag && it.TargetX + it.TargetW / 2f < center) to++;
-        }
+        // Zasada: gdy przeciągana karta wejdzie na sąsiednią i minie jej środek (czyli przesunie się o ponad pół miejsca),
+        // karty zamieniają się miejscami. Mały zapas (hysteresis) nie pozwala im migotać tam i z powrotem na granicy.
+        var rel = (_drag.X - TabsLeft) / Math.Max(1f, slot);   // pozycja w „miejscach” (0 = pierwsze)
+        var to = from;
+        const float hyst = 0.06f;
+        while (to < _items.Count - 1 && rel > to + 0.5f + hyst) to++;
+        while (to > 0 && rel < to - 0.5f - hyst) to--;
 
         if (to != from)
         {
             var selectedItem = _selected >= 0 && _selected < _items.Count ? _items[_selected] : null;
+            var keepX = _drag.X;
             _items.RemoveAt(from);
             _items.Insert(to, _drag);
             _selected = selectedItem == null ? -1 : _items.IndexOf(selectedItem);
-            var keepX = _drag.X;
-            ComputeTargets(false);
-            _drag.X = keepX;
+            ComputeTargets(false);   // sąsiedzi dostają nowe miejsca i płynnie się do nich przesuwają
+            _drag.X = keepX;         // przeciągana karta nadal podąża za myszą
             TabMoved?.Invoke(from, to);
         }
         AnimClock.Request(this);

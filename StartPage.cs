@@ -120,7 +120,31 @@ internal static class StartPage
         var accent = AppSettings.TryParseHex(settings.AccentColor, out var custom) ? custom : theme.Accent;
         var luminance = (0.299 * accent.R + 0.587 * accent.G + 0.114 * accent.B) / 255.0;
         var onAccent = luminance > 0.58 ? "#06242c" : "#ffffff";
-        var accentCss = $"--accent:{AppSettings.ToHex(accent)};--btnfg:{onAccent};--ring:rgba({accent.R},{accent.G},{accent.B},.34)";
+        var accentCss = $"--accent:{AppSettings.ToHex(accent)};--btnfg:{onAccent};--ring:rgba({accent.R},{accent.G},{accent.B},.30);--glow:rgba({accent.R},{accent.G},{accent.B},.34)";
+
+        // kolor tła do czasu narysowania tapety (żeby nie było białego mignięcia)
+        var baseColor = (photo != null ? "photo" : wall) switch
+        {
+            "breezy" => "#12939e",
+            "niebo" => "#cfeaff",
+            "jasny" => "#eef2f7",
+            "szklo" => "#12597a",
+            "zmierzch" => "#1a1745",
+            "las" => "#0a2a1c",
+            "grafit" => "#181b20",
+            "poranek" => "#e6f4ff",
+            _ => "#0a1a22",
+        };
+
+        // tytuł: „Breezy” cienko, reszta pogrubiona
+        var name = AppInfo.Name;
+        var space = name.IndexOf(' ');
+        var titleHtml = space > 0
+            ? System.Net.WebUtility.HtmlEncode(name[..space]) + " <b>" + System.Net.WebUtility.HtmlEncode(name[(space + 1)..]) + "</b>"
+            : System.Net.WebUtility.HtmlEncode(name);
+
+        var engines = JsonSerializer.Serialize(AppSettings.Engines.Keys);
+        var engine = JsonSerializer.Serialize(settings.SearchEngine);
 
         var links = JsonSerializer.Serialize(
             tiles.Items.Select(t => new
@@ -137,7 +161,13 @@ internal static class StartPage
             .Replace("%%RT%%", rt)
             .Replace("%%RC%%", rc)
             .Replace("%%RK%%", rk)
-            .Replace("%%ANIM%%", settings.AnimatedBackground ? "on" : "off")
+            .Replace("%%ANIM%%", settings.AnimatedBackground && settings.Animations ? "on" : "off")
+            .Replace("%%FX%%", settings.Animations ? "on" : "off")
+            .Replace("%%BASECOLOR%%", baseColor)
+            .Replace("%%TITLEHTML%%", titleHtml)
+            .Replace("%%ENGINES%%", engines)
+            .Replace("%%ENGINE%%", engine)
+            .Replace("%%TILESCLASS%%", settings.ShowTiles ? "" : "hide")
             .Replace("%%TOKEN%%", PageToken.Value)
             .Replace("%%PHOTOVAR%%", photoVar)
             .Replace("%%ACCENTCSS%%", accentCss)

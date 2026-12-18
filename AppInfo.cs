@@ -24,6 +24,6 @@ internal static class AppInfo
         {
             // zostaje wartość awaryjna
         }
-        return "1.1.2";
+        return "1.1.3";
     }
 }

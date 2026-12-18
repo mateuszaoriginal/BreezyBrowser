@@ -21,6 +21,14 @@ internal sealed class Theme
     public Color MenuHover { get; init; }
     public Color PageBack { get; init; }
     public Color Separator { get; init; }
+    /// <summary>Kolor widoczny za stroną, zanim się załaduje (tło karty, WebView2). Domyślnie PageBack.</summary>
+    public Color PageBase { get; init; }
+    /// <summary>Delikatny połysk szkła na paskach (jasne światło u góry).</summary>
+    public bool Sheen { get; init; }
+    /// <summary>Cienka obwódka przy najechaniu i fokusie: akcent rozjaśniony prawie do bieli („turkusowo-biała”).</summary>
+    public Color HoverBorder => Mix(Accent, Color.White, 0.55);
+    /// <summary>Kolor za stroną (PageBase, a gdy go nie ustawiono – PageBack).</summary>
+    public Color Behind => PageBase.IsEmpty ? PageBack : PageBase;
     /// <summary>Klucz tapety strony startowej dobranej do motywu (patrz start.html).</summary>
     public string Wallpaper { get; init; } = "breezy";
     /// <summary>True, gdy przezroczystość Windows 11 jest aktualnie włączona (ustawia MainForm).</summary>
@@ -30,6 +38,39 @@ internal sealed class Theme
     /// <summary>Kolor tekstu czytelny na danym tle (ciemny na jasnym, biały na ciemnym).</summary>
     public static Color ReadableOn(Color bg) =>
         (0.299 * bg.R + 0.587 * bg.G + 0.114 * bg.B) / 255.0 > 0.58 ? C("#06242C") : Color.White;
+
+    /// <summary>Miesza dwa kolory (t = 0 daje a, t = 1 daje b); wynik jest nieprzezroczysty.</summary>
+    public static Color Mix(Color a, Color b, double t) =>
+        Color.FromArgb(255, (int)(a.R + (b.R - a.R) * t), (int)(a.G + (b.G - a.G) * t), (int)(a.B + (b.B - a.B) * t));
+
+    /// <summary>Kolor półprzezroczysty „nałożony” na tło – daje zwykły, nieprzezroczysty kolor (do obliczania kontrastu).</summary>
+    public static Color Over(Color top, Color bg)
+    {
+        var a = top.A / 255.0;
+        return Color.FromArgb(255, (int)(top.R * a + bg.R * (1 - a)), (int)(top.G * a + bg.G * (1 - a)), (int)(top.B * a + bg.B * (1 - a)));
+    }
+
+    /// <summary>Kolor bez przezroczystości: półprzezroczysty jest „nałożony” na kolor paska (do Ustawień, okien i obliczeń kontrastu).</summary>
+    public Color Flat(Color c) => c.A == 255 ? c : Over(c, ChromeSolid);
+
+    /// <summary>Jasność względna wg WCAG (0–1).</summary>
+    public static double Luminance(Color c)
+    {
+        static double Lin(int v)
+        {
+            var x = v / 255.0;
+            return x <= 0.03928 ? x / 12.92 : Math.Pow((x + 0.055) / 1.055, 2.4);
+        }
+        return 0.2126 * Lin(c.R) + 0.7152 * Lin(c.G) + 0.0722 * Lin(c.B);
+    }
+
+    /// <summary>Współczynnik kontrastu dwóch kolorów (1–21); do czytelnego tekstu potrzeba co najmniej 4,5.</summary>
+    public static double Contrast(Color a, Color b)
+    {
+        var la = Luminance(a);
+        var lb = Luminance(b);
+        return (Math.Max(la, lb) + 0.05) / (Math.Min(la, lb) + 0.05);
+    }
 
     private static Color C(string hex) => ColorTranslator.FromHtml(hex);
     private static Color A(int alpha, int r, int g, int b) => Color.FromArgb(alpha, r, g, b);
@@ -64,35 +105,39 @@ internal sealed class Theme
     }
 
     /// <summary>
-    /// Domyślny motyw Breezy: morski turkus i mięta. Paski są lekko jaśniejsze od tła; kolory są „wymieszane”
-    /// z góry (prawdziwa przezroczystość działa tylko w motywie Szkło), a delikatny połysk szkła daje pasek adresu.
+    /// Domyślny motyw Breezy: jasne, ciepło-neutralne szare szkło na paskach (bez fioletowych odcieni),
+    /// a turkus tylko jako subtelny dodatek: cienka turkusowo-biała obwódka przy najechaniu, delikatna poświata, akcenty.
+    /// Kolory są „wymieszane” z góry (prawdziwa przezroczystość działa tylko w motywie Szkło), a połysk daje Sheen.
     /// </summary>
     public static readonly Theme Breezy = new()
     {
         Name = "Breezy",
         Dark = true,
+        Sheen = true,
         Wallpaper = "breezy",
-        ChromeSolid = C("#0B3F4C"),
-        TabHover = C("#115062"),
-        TabActive = C("#136A7C"),
-        Text = C("#EAFBFA"),
-        TextDim = C("#A4D6D5"),
-        Pill = C("#0D4C5B"),
-        PillBorder = C("#2F8C9E"),
-        Accent = C("#2DD4CF"),
-        ButtonHover = A(46, 255, 255, 255),
-        Chip = A(32, 255, 255, 255),
-        ChipHover = A(64, 255, 255, 255),
-        Menu = C("#0E4A59"),
-        MenuHover = C("#18697C"),
-        PageBack = C("#0E5A68"),
-        Separator = C("#20879A"),
+        ChromeSolid = C("#4A4A48"),
+        TabHover = C("#575755"),
+        TabActive = C("#636361"),
+        Text = C("#F6F6F4"),
+        TextDim = C("#D8D8D3"),
+        Pill = C("#3D3D3B"),
+        PillBorder = C("#80807B"),
+        Accent = C("#62E0D6"),
+        ButtonHover = A(44, 255, 255, 255),
+        Chip = A(30, 255, 255, 255),
+        ChipHover = A(60, 255, 255, 255),
+        Menu = C("#454543"),
+        MenuHover = C("#5D5D5A"),
+        PageBack = C("#3F3F3D"),
+        PageBase = C("#12939E"),
+        Separator = C("#74746F"),
     };
 
     public static readonly Theme Windy = new()
     {
         Name = "Wietrzny",
         Wallpaper = "niebo",
+        PageBase = C("#CFEAFF"),
         ChromeSolid = C("#CFE6F7"),
         TabHover = C("#DDEEFA"),
         TabActive = C("#F6FBFF"),
@@ -113,6 +158,7 @@ internal sealed class Theme
     {
         Name = "Jasny",
         Wallpaper = "jasny",
+        PageBase = C("#EEF2F7"),
         ChromeSolid = C("#E9ECF1"),
         TabHover = C("#DDE1E8"),
         TabActive = C("#FFFFFF"),
@@ -135,6 +181,7 @@ internal sealed class Theme
         Name = "Ciemny",
         Dark = true,
         Wallpaper = "grafit",
+        PageBase = C("#181B20"),
         ChromeSolid = C("#1B1C1F"),
         TabHover = C("#26282C"),
         TabActive = C("#303236"),
@@ -157,17 +204,18 @@ internal sealed class Theme
         Dark = true,
         Wallpaper = "szklo",
         Glass = true,
+        PageBase = C("#12597A"),
         ChromeSolid = C("#0F1824"),
-        TabHover = A(46, 255, 255, 255),
-        TabActive = A(110, 255, 255, 255),
+        TabHover = A(40, 255, 255, 255),
+        TabActive = A(72, 255, 255, 255),
         Text = C("#F2F6FB"),
         TextDim = C("#BAC6D6"),
         Pill = C("#131D2A"),
         PillBorder = C("#4A5B73"),
         Accent = C("#7DD3FC"),
-        ButtonHover = A(56, 255, 255, 255),
-        Chip = A(40, 255, 255, 255),
-        ChipHover = A(78, 255, 255, 255),
+        ButtonHover = A(50, 255, 255, 255),
+        Chip = A(34, 255, 255, 255),
+        ChipHover = A(66, 255, 255, 255),
         Menu = C("#16212E"),
         MenuHover = C("#2A3A50"),
         PageBack = C("#0F1824"),

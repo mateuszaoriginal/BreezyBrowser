@@ -4,7 +4,7 @@ Prosta przeglądarka na laptopa z Windows, oparta na silniku **Chromium** (Micro
 
 ![Breezy Browser](logo.png)
 
-Wersje 1.1.x dotyczą głównie wyglądu: strony startowej, pasków i ustawień. **1.1.2** naprawia błąd „Parameter is not valid” przy zamykaniu kart, dodaje turkusowy motyw Breezy, tapety dopasowane do motywów, kafelki na stronie startowej, foldery zakładek, nowe okna „Pobrane” i „O programie” oraz sprawdzanie aktualizacji.
+Wersje 1.1.x dotyczą głównie wyglądu: strony startowej, pasków i ustawień. **1.1.3** poprawia przeciąganie kart i zamykanie menu, usuwa białe błyski i „przekreślone kółko” na nowej karcie, pobiera ikony stron dla zakładek i kafelków, dodaje panel profilu, jaśniejszy szary motyw Breezy, wybór kształtu kart, animacje, selektor wyszukiwarki na stronie startowej, rozmyte kule światła w tle, nową czcionkę nagłówka i czytelne Ustawienia w każdym motywie (także w Szkle).
 
 ## Co potrafi
 
@@ -21,10 +21,10 @@ Wersje 1.1.x dotyczą głównie wyglądu: strony startowej, pasków i ustawień.
 
 Ustawienia otwierają się w nowej karcie „Ustawienia”. To jedna długa strona z listą działów po lewej, w kolorach bieżącego motywu. Zmiany zapisują się i działają od razu, a przycisk „Przywróć domyślne” cofa wszystko. Plik `settings.html` jest wkompilowany w program.
 
-- **Wygląd:** motyw, tapeta (Zgodna z motywem, Breezy, Niebo, Zmierzch, Las, Grafit, Poranek albo własne zdjęcie), animowane tło, kolor akcentu, zaokrąglenie rogów.
-- **Start:** pokaż/ukryj pole wyszukiwania, strona startowa, miasto do pogody, format zegara.
-- **Wyszukiwanie:** Google (domyślnie), Bing, DuckDuckGo, Brave albo własny adres z `{query}`.
-- **Karty i pasek:** pasek zakładek, położenie przycisku profilu.
+- **Wygląd:** motyw, tapeta (Zgodna z motywem, Breezy, Niebo, Zmierzch, Las, Grafit, Poranek albo własne zdjęcie), animowane tło, animacje programu (włącz/wyłącz), kolor akcentu, zaokrąglenie rogów.
+- **Start:** zachowanie przy uruchomieniu (strona startowa, poprzednie karty albo wybrana strona), pokaż/ukryj pole wyszukiwania i kafelki (przeciąganie zmienia kolejność, „Przywróć domyślne”), strona startowa, miasto do pogody, format zegara.
+- **Wyszukiwanie:** Google (domyślnie), Bing, DuckDuckGo, Brave, Ecosia, Startpage, Qwant, Yahoo albo własny adres z `{query}`. Wyszukiwarkę zmienisz też na stronie startowej, obok lupy.
+- **Karty i pasek:** kształt kart, odstęp paska kart od góry, pasek zakładek, położenie przycisku profilu.
 - **Ogólne:** blokada reklam, język tłumaczenia, folder pobierania, profil, czyszczenie danych, aktualizacje, dziennik błędów.
 
 ## Jak zbudować przez GitHub
@@ -38,7 +38,11 @@ Ustawienia otwierają się w nowej karcie „Ustawienia”. To jedna długa stro
 
 ### Wydanie i aktualizacje w programie
 
-Przycisk „Sprawdź aktualizacje” szuka najnowszego **wydania (Release)** na GitHubie i pobiera z niego plik `BreezyBrowser-Setup-x.y.z.exe`. Wydanie powstaje, gdy wypchniesz tag zaczynający się od `v`, np. `v1.1.2` (GitHub → Releases → Draft a new release → Create new tag). Instalator aktualizuje tylko wersję zainstalowaną z instalatora; wersja przenośna otwiera stronę wydania.
+Przycisk „Sprawdź aktualizacje” szuka najnowszego **wydania (Release)** na GitHubie i pobiera z niego plik `BreezyBrowser-Setup-x.y.z.exe`. Wydanie powstaje, gdy wypchniesz tag zaczynający się od `v`, np. `v1.1.3` (GitHub → Releases → Draft a new release → Create new tag). Instalator aktualizuje tylko wersję zainstalowaną z instalatora; wersja przenośna otwiera stronę wydania.
+
+## Czcionka
+
+Napis „Breezy Browser” i zegar na stronie startowej używają czcionki **Outfit** (SIL Open Font License 1.1, treść licencji w pliku `LICENSE-Outfit.txt`). Jest wkompilowana w `start.html`, więc nic się nie pobiera z internetu.
 
 ## Budowanie lokalnie
 

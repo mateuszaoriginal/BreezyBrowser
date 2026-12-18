@@ -122,9 +122,13 @@ internal sealed class ThemedRenderer : ToolStripProfessionalRenderer
         // bez osobnego pasa na ikony – tło menu jest jednolite
     }
 
-    /// <summary>Zaokrąglona ramka menu (kształt okna ustawia MenuStyle przez Region).</summary>
+    /// <summary>
+    /// Zaokrąglona ramka menu. Na Windows 11 rysuje ją system (razem z cieniem), więc tu nic nie dodajemy;
+    /// na starszym Windows kształt okna wycina MenuStyle (Region), a ramkę rysujemy sami.
+    /// </summary>
     protected override void OnRenderToolStripBorder(ToolStripRenderEventArgs e)
     {
+        if (Dwm.Win11) return;
         var g = e.Graphics;
         Gfx.Smooth(g);
         var r = new RectangleF(0.5f, 0.5f, e.ToolStrip.Width - 1.5f, e.ToolStrip.Height - 1.5f);
@@ -135,15 +139,22 @@ internal sealed class ThemedRenderer : ToolStripProfessionalRenderer
 
     protected override void OnRenderMenuItemBackground(ToolStripItemRenderEventArgs e)
     {
-        if (!e.Item.Selected && !e.Item.Pressed) return;
         if (!e.Item.Enabled) return;
+        var amount = MenuHighlight.Amount(e.Item); // płynne podświetlenie: 0 → 1 w ok. 120 ms
+        if (amount < 0.02f) return;
         var g = e.Graphics;
         Gfx.Smooth(g);
         var sc = Scale(e.ToolStrip);
         var r = new RectangleF(4f * sc, 1f * sc, e.Item.Width - 8f * sc, e.Item.Height - 2f * sc);
         using var path = Gfx.Round(r, 7f * sc);
-        using var b = new SolidBrush(_t.MenuHover);
+        using var b = new SolidBrush(AnimClock.Fade(_t.MenuHover, amount));
         g.FillPath(b, path);
+        if (amount > 0.05f)
+        {
+            // cienka turkusowo-biała obwódka, jak na pozostałych elementach Breezy
+            using var pen = new Pen(AnimClock.Fade(Color.FromArgb(120, _t.HoverBorder), amount), 1f);
+            g.DrawPath(pen, path);
+        }
     }
 
     protected override void OnRenderSeparator(ToolStripSeparatorRenderEventArgs e)

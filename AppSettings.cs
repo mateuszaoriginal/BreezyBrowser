@@ -20,6 +20,10 @@ internal sealed class AppSettings
         ["Bing"] = "https://www.bing.com/search?q=",
         ["DuckDuckGo"] = "https://duckduckgo.com/?q=",
         ["Brave"] = "https://search.brave.com/search?q=",
+        ["Ecosia"] = "https://www.ecosia.org/search?q=",
+        ["Startpage"] = "https://www.startpage.com/do/search?q=",
+        ["Qwant"] = "https://www.qwant.com/?q=",
+        ["Yahoo"] = "https://search.yahoo.com/search?p=",
     };
 
     private static readonly string[] WallpaperIds = { "auto", "breezy", "niebo", "zmierzch", "las", "grafit", "poranek", "photo" };
@@ -42,6 +46,15 @@ internal sealed class AppSettings
     /// <summary>Zaokrąglenie rogów: small, medium albo full (pigułki).</summary>
     public string CornerRadius { get; set; } = "full";
 
+    /// <summary>Kształt kart na pasku: rounded (zaokrąglone), soft (lekko zaokrąglone) albo square (prostokątne).</summary>
+    public string TabShape { get; set; } = "rounded";
+
+    /// <summary>Odstęp paska kart od górnej krawędzi okna w pikselach (0–14).</summary>
+    public int TabTopGap { get; set; } = 8;
+
+    /// <summary>Animacje interfejsu (karty, menu, podświetlenia). Wyłączone = wszystko zmienia się od razu.</summary>
+    public bool Animations { get; set; } = true;
+
     /// <summary>Delikatna animacja wiatru na stronie startowej (wyłączana też, gdy system ogranicza animacje).</summary>
     public bool AnimatedBackground { get; set; } = true;
 
@@ -56,6 +69,15 @@ internal sealed class AppSettings
     public string HomePage { get; set; } = StartPageToken;
     public string City { get; set; } = "Warszawa";
     public bool Use24HourClock { get; set; } = true;
+
+    /// <summary>Kafelki skrótów pod polem wyszukiwania na stronie startowej.</summary>
+    public bool ShowTiles { get; set; } = true;
+
+    /// <summary>Co otwiera się po uruchomieniu: start (strona startowa), continue (karty z poprzedniej sesji) albo page (wybrana strona).</summary>
+    public string StartupMode { get; set; } = "start";
+
+    /// <summary>Adres otwierany przy starcie, gdy StartupMode = page.</summary>
+    public string StartupPage { get; set; } = "";
 
     /// <summary>Nieużywane od 1.1.0 (zegar zniknął z paska). Zostaje, żeby stare pliki ustawień wczytywały się bez zmian.</summary>
     public bool ShowClock { get; set; } = true;
@@ -143,6 +165,9 @@ internal sealed class AppSettings
 
         if (!WallpaperIds.Contains(Wallpaper)) Wallpaper = "auto";
         if (CornerRadius != "small" && CornerRadius != "medium" && CornerRadius != "full") CornerRadius = "full";
+        if (TabShape != "rounded" && TabShape != "soft" && TabShape != "square") TabShape = "rounded";
+        TabTopGap = Math.Clamp(TabTopGap, 0, 14);
+        if (StartupMode != "start" && StartupMode != "continue" && StartupMode != "page") StartupMode = "start";
         if (ProfileButtonSide != "left" && ProfileButtonSide != "right") ProfileButtonSide = "right";
         if (AccentColor.Length > 0 && !TryParseHex(AccentColor, out _)) AccentColor = "";
         if (SearchEngine != CustomEngineName && !Engines.ContainsKey(SearchEngine)) SearchEngine = "Google";

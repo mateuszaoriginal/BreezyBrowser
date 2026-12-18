@@ -68,6 +68,13 @@ internal static class Gfx
         Trimming = StringTrimming.EllipsisCharacter,
         FormatFlags = StringFormatFlags.NoWrap,
     };
+    public static readonly StringFormat RightFmt = new()
+    {
+        Alignment = StringAlignment.Far,
+        LineAlignment = StringAlignment.Center,
+        Trimming = StringTrimming.EllipsisCharacter,
+        FormatFlags = StringFormatFlags.NoWrap,
+    };
     public static readonly StringFormat WrapFmt = new()
     {
         Alignment = StringAlignment.Near,
@@ -347,6 +354,19 @@ internal static class Dwm
             // starszy system – efekt po prostu się nie pojawi
         }
     }
+    /// <summary>
+    /// Wyskakujące okna (menu, panele): na Windows 11 zaokrąglone rogi, cień i cienka ramka robi sam system.
+    /// Zwraca true, gdy to się udało (wtedy nie trzeba ręcznie wycinać kształtu okna).
+    /// </summary>
+    public static bool RoundPopup(IntPtr hwnd, Theme theme)
+    {
+        if (!Win11 || hwnd == IntPtr.Zero) return false;
+        Set(hwnd, UseImmersiveDarkMode, theme.Dark ? 1 : 0);
+        Set(hwnd, WindowCornerPreference, 2);
+        Set(hwnd, BorderColor, ColorRef(theme.Separator));
+        return true;
+    }
+
     /// <summary>Tylko pasek tytułu (okna dialogowe).</summary>
     public static void ApplyTitle(Form form, Theme theme)
     {
@@ -373,7 +393,8 @@ internal static class Dwm
         }
         if (theme.Glass && BackdropSupported)
         {
-            Set(h, SystemBackdropType, 3); // 3 = akryl
+            // 4 = Mica Alt: matowe szkło lekko zabarwione tapetą pulpitu. Akryl (3) bywał jasny i biały tekst znikał.
+            Set(h, SystemBackdropType, 4);
             Set(h, CaptionColor, unchecked((int)0xFFFFFFFE));
             Set(h, TextColor, unchecked((int)0xFFFFFFFE));
             margins.Top = Math.Max(0, glassTopPx);

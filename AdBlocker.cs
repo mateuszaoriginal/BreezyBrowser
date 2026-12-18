@@ -29,8 +29,15 @@ internal sealed class AdBlocker
         "scorecardresearch.com", "quantserve.com", "bluekai.com", "krxd.net", "demdex.net",
         "everesttech.net", "rlcdn.com", "turn.com", "adobedtm.com", "omtrdc.net", "chartbeat.net",
         "an.facebook.com", "ads.twitter.com", "analytics.twitter.com", "ads.linkedin.com",
+        // dodatkowe sieci i trackery
+        "adsafeprotected.com", "doubleverify.com", "hotjar.com", "mouseflow.com", "crazyegg.com",
+        "trc.taboola.com", "adnxs.com", "serving-sys.com", "flashtalking.com", "innovid.com",
+        "pubmatic.com", "improvedigital.com", "smaato.net", "inmobi.com", "applovin.com", "unityads.unity3d.com",
+        "ads.yahoo.com", "advertising.yahoo.com", "ads.linkedin.com", "ads-api.twitter.com", "static.ads-twitter.com",
+        "ads.tiktok.com", "analytics.tiktok.com", "ads.pinterest.com", "ads.reddit.com", "adsmoloco.com",
         // Polska
-        "adocean.pl", "gemius.pl", "gemius.com", "adkontekst.pl", "ads.onet.pl", "ads.wp.pl",
+        "adocean.pl", "gemius.pl", "gemius.com", "adkontekst.pl", "ads.onet.pl", "ads.wp.pl", "adocean-global.com",
+        "stat.interia.pl", "ad.interia.pl", "ads.allegro.pl", "ssp.onet.pl", "dsp.wp.pl",
     };
 
     private static readonly string[] UrlFragments =
@@ -38,10 +45,11 @@ internal sealed class AdBlocker
         "/pagead/", "/adsbygoogle.js", "/ads/ga-audiences",
     };
 
-    public bool ShouldBlock(string url, CoreWebView2WebResourceContext context)
+    /// <param name="isMainFrameDocument">True dla strony, do której użytkownik wszedł świadomie (nigdy jej nie blokujemy);
+    /// dokumenty ładowane w ramkach (iframe) z domen reklamowych są blokowane.</param>
+    public bool ShouldBlock(string url, CoreWebView2WebResourceContext context, bool isMainFrameDocument = false)
     {
-        // nigdy nie blokujemy samej strony, do której użytkownik wszedł świadomie
-        if (context == CoreWebView2WebResourceContext.Document) return false;
+        if (isMainFrameDocument) return false;
         if (!Uri.TryCreate(url, UriKind.Absolute, out var uri)) return false;
         if (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps) return false;
 

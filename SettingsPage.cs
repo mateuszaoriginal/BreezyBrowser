@@ -58,38 +58,67 @@ internal static class SettingsPage
     private static string Rgba(Color c, double alpha) =>
         $"rgba({c.R},{c.G},{c.B},{alpha.ToString("0.##", CultureInfo.InvariantCulture)})";
 
-    /// <summary>Kolory strony ustawień wyliczone z aktualnego motywu (zmienne CSS).</summary>
+    /// <summary>Tło strony Ustawień: ta sama tapeta, co na stronie startowej danego motywu.</summary>
+    private static string WallGradient(string wall) => wall switch
+    {
+        "niebo" => "linear-gradient(172deg,#8fd0f5 0%,#cfeaff 52%,#f4faff 100%)",
+        "jasny" => "linear-gradient(172deg,#f9fbfd 0%,#eef2f7 55%,#e4eaf2 100%)",
+        "szklo" => "linear-gradient(155deg,#0f3350 0%,#12597a 48%,#0f766e 100%)",
+        "grafit" => "linear-gradient(172deg,#0f1114 0%,#181b20 45%,#1f2329 100%)",
+        "poranek" => "linear-gradient(172deg,#bfe3fb 0%,#e6f4ff 48%,#ffffff 100%)",
+        _ => "linear-gradient(172deg,#22bdb6 0%,#12939e 38%,#0c6e8a 72%,#0a5c7c 100%)",
+    };
+
+    /// <summary>
+    /// Kolory strony ustawień wyliczone z aktualnego motywu (zmienne CSS): szare, półprzezroczyste „szkło” na tapecie motywu.
+    /// Półprzezroczyste kolory są najpierw nakładane na tło, a tekst jest sprawdzany pod kątem kontrastu (min. 4,5),
+    /// dzięki czemu biały tekst nigdy nie wyląduje na jasnym panelu (to był błąd motywu Szkło).
+    /// </summary>
     public static Dictionary<string, string> Palette(Theme theme, Color accent)
     {
-        var panel = Mix(theme.ChromeSolid, theme.TabActive, theme.Dark ? 0.55 : 0.0);
-        var panel2 = Mix(theme.ChromeSolid, theme.TabActive, theme.Dark ? 0.95 : 0.5);
-        if (!theme.Dark)
+        var dark = theme.Dark;
+        var behind = theme.Behind;
+        var bar = theme.Flat(theme.ChromeSolid);
+
+        var panelTop = dark ? Color.FromArgb(160, bar) : Color.FromArgb(170, theme.Menu);
+        var panel2Top = dark ? Color.FromArgb(150, theme.Flat(theme.TabActive)) : Color.FromArgb(205, Color.White);
+        var panel = Theme.Over(panelTop, behind);
+        var panel2 = Theme.Over(panel2Top, panel);
+
+        // tekst: kolor motywu, a gdy kontrast jest za mały – biały albo prawie czarny (co czytelniejsze)
+        var text = theme.Flat(theme.Text);
+        if (Theme.Contrast(text, panel) < 4.5 || Theme.Contrast(text, panel2) < 4.5)
         {
-            panel = theme.Menu;
-            panel2 = Mix(theme.Menu, theme.ChromeSolid, 0.55);
+            var near = Color.FromArgb(255, 11, 22, 32);
+            text = Theme.Contrast(Color.White, panel) >= Theme.Contrast(near, panel) ? Color.White : near;
         }
-        var text = theme.Text;
+        var dim = theme.Flat(theme.TextDim);
+        for (var i = 0; i < 4 && Theme.Contrast(dim, panel) < 3.8; i++) dim = Mix(dim, text, 0.4);
+
         return new Dictionary<string, string>
         {
-            ["--bg"] = Hex(theme.Dark ? theme.ChromeSolid : theme.PageBack),
-            ["--panel"] = Hex(panel),
-            ["--panel2"] = Hex(panel2),
-            ["--line"] = Rgba(text, 0.15),
+            ["--bg"] = Hex(behind),
+            ["--wall"] = WallGradient(theme.Wallpaper),
+            ["--panel"] = Rgba(panelTop, panelTop.A / 255.0),
+            ["--panel2"] = Rgba(panel2Top, panel2Top.A / 255.0),
+            ["--solid"] = Hex(panel),
+            ["--line"] = Rgba(text, 0.16),
+            ["--hb"] = Rgba(theme.HoverBorder, 0.75),
             ["--text"] = Hex(text),
-            ["--dim"] = Hex(theme.TextDim),
+            ["--dim"] = Hex(dim),
             ["--accent"] = Hex(accent),
             ["--on"] = OnAccent(accent),
-            ["--hover"] = Rgba(text, 0.07),
-            ["--swoff"] = Rgba(text, 0.22),
-            ["--thumb"] = Rgba(text, 0.24),
-            ["--accent-soft"] = Rgba(accent, 0.18),
-            ["--ring"] = Rgba(accent, 0.28),
-            ["--btnhover"] = Hex(Mix(panel2, text, 0.10)),
+            ["--hover"] = Rgba(text, 0.08),
+            ["--swoff"] = Rgba(text, 0.26),
+            ["--thumb"] = Rgba(text, 0.26),
+            ["--accent-soft"] = Rgba(accent, 0.20),
+            ["--ring"] = Rgba(accent, 0.30),
+            ["--btnhover"] = Rgba(text, 0.14),
             ["--glow1"] = Rgba(accent, 0.16),
             ["--glow2"] = Rgba(accent, 0.08),
-            ["--danger"] = theme.Dark ? "#ff6b6b" : "#c92a2a",
-            ["--shadow"] = theme.Dark ? "0 10px 30px rgba(0,0,0,.20)" : "0 10px 30px rgba(20,50,90,.12)",
-            ["scheme"] = theme.Dark ? "dark" : "light",
+            ["--danger"] = Theme.Contrast(Color.FromArgb(255, 255, 107, 107), panel) >= 3.5 ? "#ff6b6b" : "#c92a2a",
+            ["--shadow"] = dark ? "0 10px 30px rgba(0,0,0,.22)" : "0 10px 30px rgba(20,50,90,.12)",
+            ["scheme"] = dark ? "dark" : "light",
         };
     }
 
@@ -118,6 +147,12 @@ internal static class SettingsPage
             ["CustomSearchUrl"] = s.CustomSearchUrl,
             ["ShowBookmarksBar"] = s.ShowBookmarksBar,
             ["ProfileButtonSide"] = s.ProfileButtonSide,
+            ["TabShape"] = s.TabShape,
+            ["TabTopGap"] = s.TabTopGap,
+            ["Animations"] = s.Animations,
+            ["ShowTiles"] = s.ShowTiles,
+            ["StartupMode"] = s.StartupMode,
+            ["StartupPage"] = s.StartupPage,
             ["BlockAds"] = s.BlockAds,
             ["TranslateTo"] = s.TranslateTo,
             ["DownloadFolder"] = s.DownloadFolder,

@@ -26,8 +26,14 @@ internal sealed class TileStore
         new() { Title = "YouTube", Url = "https://www.youtube.com" },
         new() { Title = "Allegro", Url = "https://allegro.pl" },
         new() { Title = "Google", Url = "https://www.google.com" },
+        new() { Title = "Gmail", Url = "https://mail.google.com" },
+        new() { Title = "Mapy", Url = "https://www.google.com/maps" },
         new() { Title = "Pogoda", Url = "https://pogoda.interia.pl" },
         new() { Title = "Onet", Url = "https://www.onet.pl" },
+        new() { Title = "OLX", Url = "https://www.olx.pl" },
+        new() { Title = "Filmweb", Url = "https://www.filmweb.pl" },
+        new() { Title = "Facebook", Url = "https://www.facebook.com" },
+        new() { Title = "Netflix", Url = "https://www.netflix.com" },
     };
 
     public TileStore()
@@ -82,6 +88,24 @@ internal sealed class TileStore
         var tile = Items.FirstOrDefault(t => Norm(t.Url) == Norm(url));
         if (tile == null || string.IsNullOrWhiteSpace(title)) return;
         tile.Title = title.Trim();
+        Save();
+    }
+
+    /// <summary>Przenosi kafelek na nowe miejsce (przeciąganie na stronie startowej).</summary>
+    public void Move(int from, int to)
+    {
+        if (from < 0 || from >= Items.Count || to < 0 || to >= Items.Count || from == to) return;
+        var tile = Items[from];
+        Items.RemoveAt(from);
+        Items.Insert(to, tile);
+        Save();
+    }
+
+    /// <summary>Przywraca zestaw domyślnych kafelków (własne zostają usunięte).</summary>
+    public void RestoreDefaults()
+    {
+        Items.Clear();
+        Items.AddRange(Defaults.Select(t => new Tile { Title = t.Title, Url = t.Url }));
         Save();
     }
 
