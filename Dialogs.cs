@@ -25,7 +25,7 @@ internal sealed class HistoryForm : Form
         Text = "Historia – " + AppInfo.Name;
         AutoScaleDimensions = new SizeF(96F, 96F);
         AutoScaleMode = AutoScaleMode.Dpi;
-        Font = new Font("Segoe UI", 9.5f);
+        Font = UiFonts.Create(9.5f);
         StartPosition = FormStartPosition.CenterParent;
         ClientSize = new Size(900, 560);
         MinimumSize = new Size(560, 360);
@@ -158,7 +158,7 @@ internal sealed class ClearDataForm : Form
         Text = "Wyczyść dane przeglądania";
         AutoScaleDimensions = new SizeF(96F, 96F);
         AutoScaleMode = AutoScaleMode.Dpi;
-        Font = new Font("Segoe UI", 9.5f);
+        Font = UiFonts.Create(9.5f);
         FormBorderStyle = FormBorderStyle.FixedDialog;
         MaximizeBox = false;
         MinimizeBox = false;

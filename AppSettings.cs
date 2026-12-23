@@ -95,6 +95,9 @@ internal sealed class AppSettings
     public string ProfileButtonSide { get; set; } = "right";
 
     // ---- Ogólne ----
+    /// <summary>Pamiętaj logowania i ustawienia stron (ciasteczka) między uruchomieniami.</summary>
+    public bool KeepCookies { get; set; } = true;
+
     public bool BlockAds { get; set; } = true;
     public string TranslateTo { get; set; } = "pl";
     public string DownloadFolder { get; set; } = "";

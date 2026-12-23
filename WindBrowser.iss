@@ -2,7 +2,7 @@
 #define MyAppName "Breezy Browser"
 ; Wersję podaje workflow (/DMyAppVersion=...) z WindBrowser.csproj; ta wartość działa przy ręcznym budowaniu
 #ifndef MyAppVersion
-#define MyAppVersion "1.1.3"
+#define MyAppVersion "1.1.4"
 #endif
 #define MyAppExe "BreezyBrowser.exe"
 [Setup]

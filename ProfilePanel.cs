@@ -48,7 +48,8 @@ internal sealed class ProfilePanel : Form, IAnimated
         AutoScaleMode = AutoScaleMode.Dpi;
         BackColor = theme.Menu;
         ForeColor = theme.Text;
-        Font = new Font(UiFonts.Family, 9.5f);
+        Font = UiFonts.Create(9.5f);
+        Opacity = MenuFader.Translucency;   // lekko półprzezroczysty, jak pozostałe menu
 
         // nagłówek: duży awatar i nazwa profilu
         _rows.Add(new Row { Header = true, Text = Profiles.Current, Hint = "Bieżący profil" });
@@ -206,15 +207,15 @@ internal sealed class ProfilePanel : Form, IAnimated
                     using (var halo = new Pen(Color.FromArgb(46, _theme.Accent), 4f * sc)) g.DrawEllipse(halo, circle);
                     using (var fill = new SolidBrush(_theme.Accent)) g.FillEllipse(fill, circle);
                     var letter = row.Text.Length > 0 ? row.Text[..1].ToUpperInvariant() : "?";
-                    using (var lf = new Font(UiFonts.Family, 16f, FontStyle.Bold))
+                    using (var lf = UiFonts.Create(16f, true))
                     using (var lb = new SolidBrush(Theme.ReadableOn(_theme.Accent)))
                         g.DrawString(letter, lf, lb, circle, Gfx.CenterFmt);
 
                     var tx = circle.Right + 14f * sc;
                     var tw = Width - tx - 16f * sc;
-                    using (var nf = new Font(UiFonts.Family, 12f, FontStyle.Bold))
+                    using (var nf = UiFonts.Create(12f, true))
                     using (var nb = new SolidBrush(_theme.Text))
-                        g.DrawString(row.Text, nf, nb, new RectangleF(tx, circle.Y + 2f * sc, tw, 24f * sc), Gfx.LeftFmt);
+                        g.DrawString(row.Text, UiFonts.For(row.Text, nf), nb, new RectangleF(tx, circle.Y + 2f * sc, tw, 24f * sc), Gfx.LeftFmt);
                     using (var hb = new SolidBrush(_theme.TextDim))
                         g.DrawString(row.Hint, UiFonts.Small, hb, new RectangleF(tx, circle.Y + 26f * sc, tw, 20f * sc), Gfx.LeftFmt);
                     continue;
@@ -247,7 +248,7 @@ internal sealed class ProfilePanel : Form, IAnimated
                     var c = new RectangleF(iconRect.X, iconRect.Y, d, d);
                     using var cb = new SolidBrush(Color.FromArgb(70, _theme.Text));
                     g.FillEllipse(cb, c);
-                    using var lf = new Font(UiFonts.Family, 7.5f, FontStyle.Bold);
+                    using var lf = UiFonts.Create(7.5f, true);
                     using var lb = new SolidBrush(_theme.Text);
                     g.DrawString(row.Text.Length > 0 ? row.Text[..1].ToUpperInvariant() : "?", lf, lb, c, Gfx.CenterFmt);
                 }
@@ -255,7 +256,7 @@ internal sealed class ProfilePanel : Form, IAnimated
                 var textLeft = iconRect.Right + 12f * sc;
                 var hintWidth = row.Hint.Length > 0 ? 130f * sc : 0f;
                 using (var tb = new SolidBrush(_theme.Text))
-                    g.DrawString(row.Text, UiFonts.Ui, tb,
+                    g.DrawString(row.Text, UiFonts.For(row.Text, UiFonts.Ui), tb,
                         new RectangleF(textLeft, r.Y, r.Right - textLeft - hintWidth - 8f * sc, r.Height), Gfx.LeftFmt);
                 if (row.Hint.Length > 0)
                 {

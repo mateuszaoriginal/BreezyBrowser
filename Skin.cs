@@ -193,7 +193,7 @@ internal static class Prompt
             ShowInTaskbar = false,
             AutoScaleDimensions = new SizeF(96F, 96F),
             AutoScaleMode = AutoScaleMode.Dpi,
-            Font = new Font("Segoe UI", 9.5f),
+            Font = UiFonts.Create(9.5f),
             ClientSize = new Size(400, 140),
         };
 

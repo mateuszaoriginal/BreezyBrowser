@@ -25,6 +25,10 @@ internal sealed class Theme
     public Color PageBase { get; init; }
     /// <summary>Delikatny połysk szkła na paskach (jasne światło u góry).</summary>
     public bool Sheen { get; init; }
+    /// <summary>Motyw Breezy: na paskach rysowane są promienie i smugi światła, a po pasku kart przelatuje wiatr.</summary>
+    public bool Breeze { get; init; }
+    /// <summary>Wypełnienie pola adresu pod kursorem (odrobina akcentu).</summary>
+    public Color PillHover => Mix(Flat(Pill), Accent, Dark ? 0.09 : 0.06);
     /// <summary>Cienka obwódka przy najechaniu i fokusie: akcent rozjaśniony prawie do bieli („turkusowo-biała”).</summary>
     public Color HoverBorder => Mix(Accent, Color.White, 0.55);
     /// <summary>Kolor za stroną (PageBase, a gdy go nie ustawiono – PageBack).</summary>
@@ -92,7 +96,7 @@ internal sealed class Theme
     }
 
     /// <summary>Czy Windows ma włączony ciemny tryb aplikacji (0 = ciemny).</summary>
-    private static bool SystemIsDark()
+    private static bool ReadSystemDark()
     {
         try
         {
@@ -104,33 +108,71 @@ internal sealed class Theme
         catch { return false; }
     }
 
+    /// <summary>Tryb Windows odczytany przy starcie (i po zmianie w Windows, patrz RefreshSystem).</summary>
+    public static bool SystemDark { get; private set; } = ReadSystemDark();
+
+    /// <summary>Ponownie czyta tryb Windows; true, gdy się zmienił.</summary>
+    public static bool RefreshSystem()
+    {
+        var dark = ReadSystemDark();
+        if (dark == SystemDark) return false;
+        SystemDark = dark;
+        return true;
+    }
+
     /// <summary>
-    /// Domyślny motyw Breezy: jasne, ciepło-neutralne szare szkło na paskach (bez fioletowych odcieni),
-    /// a turkus tylko jako subtelny dodatek: cienka turkusowo-biała obwódka przy najechaniu, delikatna poświata, akcenty.
-    /// Kolory są „wymieszane” z góry (prawdziwa przezroczystość działa tylko w motywie Szkło), a połysk daje Sheen.
+    /// Domyślny motyw Breezy: bardzo subtelne, szaroturkusowe „szkło” z promieniami światła i turkusowymi dodatkami.
+    /// Ma dwie odmiany i sam bierze tę, która pasuje do trybu Windows (jasny albo ciemny).
     /// </summary>
-    public static readonly Theme Breezy = new()
+    public static Theme Breezy => SystemDark ? BreezyDark : BreezyLight;
+
+    private static readonly Theme BreezyDark = new()
     {
         Name = "Breezy",
         Dark = true,
         Sheen = true,
+        Breeze = true,
         Wallpaper = "breezy",
-        ChromeSolid = C("#4A4A48"),
-        TabHover = C("#575755"),
-        TabActive = C("#636361"),
-        Text = C("#F6F6F4"),
-        TextDim = C("#D8D8D3"),
-        Pill = C("#3D3D3B"),
-        PillBorder = C("#80807B"),
+        ChromeSolid = C("#2B3E42"),
+        TabHover = C("#3A5156"),
+        TabActive = C("#44595E"),
+        Text = C("#F2F9F8"),
+        TextDim = C("#C3D7D8"),
+        Pill = C("#26373B"),
+        PillBorder = C("#6A888D"),
         Accent = C("#62E0D6"),
         ButtonHover = A(44, 255, 255, 255),
-        Chip = A(30, 255, 255, 255),
-        ChipHover = A(60, 255, 255, 255),
-        Menu = C("#454543"),
-        MenuHover = C("#5D5D5A"),
-        PageBack = C("#3F3F3D"),
-        PageBase = C("#12939E"),
-        Separator = C("#74746F"),
+        Chip = A(28, 255, 255, 255),
+        ChipHover = A(58, 255, 255, 255),
+        Menu = C("#32474B"),
+        MenuHover = C("#47615F"),
+        PageBack = C("#2A3D41"),
+        PageBase = C("#2A474D"),
+        Separator = C("#57737A"),
+    };
+
+    private static readonly Theme BreezyLight = new()
+    {
+        Name = "Breezy",
+        Sheen = true,
+        Breeze = true,
+        Wallpaper = "breezy",
+        ChromeSolid = C("#D2E2E3"),
+        TabHover = C("#E2EEEF"),
+        TabActive = C("#F1F8F8"),
+        Text = C("#102D30"),
+        TextDim = C("#436063"),
+        Pill = C("#FCFEFE"),
+        PillBorder = C("#A9C5C7"),
+        Accent = C("#0E9488"),
+        ButtonHover = A(34, 10, 96, 100),
+        Chip = A(20, 14, 110, 112),
+        ChipHover = A(42, 14, 120, 120),
+        Menu = C("#F0F7F7"),
+        MenuHover = C("#D7EAEA"),
+        PageBack = C("#ECF4F4"),
+        PageBase = C("#DBEAEB"),
+        Separator = C("#ADC5C7"),
     };
 
     public static readonly Theme Windy = new()
@@ -221,10 +263,10 @@ internal sealed class Theme
         PageBack = C("#0F1824"),
         Separator = C("#33435A"),
     };
-    /// <summary>Motyw Systemowy: przy starcie programu bierze Jasny albo Ciemny, zależnie od Windowsa.</summary>
-    public static readonly Theme System_ = (SystemIsDark() ? Night : Light).Renamed("Systemowy");
+    /// <summary>Motyw Systemowy: Jasny albo Ciemny, zależnie od Windowsa.</summary>
+    public static Theme System_ => (SystemDark ? Night : Light).Renamed("Systemowy");
 
-    public static readonly Theme[] All = { Breezy, Windy, Light, Night, System_, Glass_ };
+    public static Theme[] All => new[] { Breezy, Windy, Light, Night, System_, Glass_ };
     public static Theme ByName(string? name) =>
         All.FirstOrDefault(t => t.Name == name) ?? Breezy;
 }

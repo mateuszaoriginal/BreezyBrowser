@@ -204,12 +204,14 @@ internal static class MenuStyle
     /// <summary>Motyw, według którego rysowane są menu (potrzebny do ramki i cienia okna).</summary>
     public static Theme? Current { get; set; }
 
+    private static readonly Font MenuFont = UiFonts.Create(10f);
+
     public static ContextMenuStrip Create(Theme theme)
     {
         var menu = new ContextMenuStrip
         {
             Renderer = new ThemedRenderer(theme),
-            Font = new Font(UiFonts.Family, 10f),
+            Font = MenuFont,
             ShowImageMargin = true,
             ShowCheckMargin = false,
             BackColor = theme.Menu,

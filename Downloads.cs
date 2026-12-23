@@ -156,7 +156,7 @@ internal sealed class DownloadList : ChromeControl
         var textW = r.Right - textX - 12f * Sc;
         using var name = new SolidBrush(Theme.Text);
         using var dim = new SolidBrush(Theme.TextDim);
-        g.DrawString(d.FileName, UiFonts.UiBold, name, new RectangleF(textX, r.Y + 8f * Sc, textW, 22f * Sc), Gfx.LeftFmt);
+        g.DrawString(d.FileName, UiFonts.For(d.FileName, UiFonts.UiBold), name, new RectangleF(textX, r.Y + 8f * Sc, textW, 22f * Sc), Gfx.LeftFmt);
 
         var detail = d.Total > 0 ? $"{Fmt.Bytes(d.Received)} z {Fmt.Bytes(d.Total)}" : Fmt.Bytes(d.Received);
         var state = d.Active ? d.ProgressText : d.StateText;

@@ -99,7 +99,7 @@ internal static class StartPage
         var photo = wall == "photo" ? WallpaperFile() : null;
         if (wall == "photo" && photo == null) wall = theme.Wallpaper; // zdjęcie zniknęło – wracamy do tapety motywu
 
-        var tone = wall is "poranek" or "niebo" or "jasny" ? "light" : "dark";
+        var tone = wall is "poranek" or "niebo" or "jasny" || (wall == "breezy" && !theme.Dark) ? "light" : "dark";
 
         var photoVar = "--photo:none";
         if (photo != null)
@@ -125,7 +125,7 @@ internal static class StartPage
         // kolor tła do czasu narysowania tapety (żeby nie było białego mignięcia)
         var baseColor = (photo != null ? "photo" : wall) switch
         {
-            "breezy" => "#12939e",
+            "breezy" => theme.Dark ? "#2a474d" : "#dbeaeb",
             "niebo" => "#cfeaff",
             "jasny" => "#eef2f7",
             "szklo" => "#12597a",
@@ -155,6 +155,7 @@ internal static class StartPage
             }));
 
         return LoadTemplate()
+            .Replace("%%FONTFACE%%", UiFonts.CssFontFace())
             .Replace("%%WALL%%", photo != null ? "photo" : wall)
             .Replace("%%TONE%%", tone)
             .Replace("%%RS%%", rs)

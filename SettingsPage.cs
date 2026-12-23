@@ -59,8 +59,10 @@ internal static class SettingsPage
         $"rgba({c.R},{c.G},{c.B},{alpha.ToString("0.##", CultureInfo.InvariantCulture)})";
 
     /// <summary>Tło strony Ustawień: ta sama tapeta, co na stronie startowej danego motywu.</summary>
-    private static string WallGradient(string wall) => wall switch
+    private static string WallGradient(string wall, bool dark) => wall switch
     {
+        "breezy" when dark => "linear-gradient(168deg,#45676c 0%,#33535a 34%,#27434a 68%,#1e353c 100%)",
+        "breezy" => "linear-gradient(168deg,#f1f8f8 0%,#dfedee 36%,#cbdfe1 70%,#bbd3d6 100%)",
         "niebo" => "linear-gradient(172deg,#8fd0f5 0%,#cfeaff 52%,#f4faff 100%)",
         "jasny" => "linear-gradient(172deg,#f9fbfd 0%,#eef2f7 55%,#e4eaf2 100%)",
         "szklo" => "linear-gradient(155deg,#0f3350 0%,#12597a 48%,#0f766e 100%)",
@@ -98,7 +100,7 @@ internal static class SettingsPage
         return new Dictionary<string, string>
         {
             ["--bg"] = Hex(behind),
-            ["--wall"] = WallGradient(theme.Wallpaper),
+            ["--wall"] = WallGradient(theme.Wallpaper, theme.Dark),
             ["--panel"] = Rgba(panelTop, panelTop.A / 255.0),
             ["--panel2"] = Rgba(panel2Top, panel2Top.A / 255.0),
             ["--solid"] = Hex(panel),
@@ -169,6 +171,8 @@ internal static class SettingsPage
             }),
             ["themeAccent"] = Hex(theme.Accent),
             ["themeWallpaper"] = theme.Wallpaper,
+            ["dark"] = theme.Dark,
+            ["KeepCookies"] = s.KeepCookies,
             ["palette"] = Palette(theme, EffectiveAccent(s, theme)),
             ["update"] = new
             {
@@ -192,6 +196,7 @@ internal static class SettingsPage
             .Where(kv => kv.Key != "scheme").Select(kv => $"{kv.Key}:{kv.Value};"));
         var scheme = theme.Dark ? "dark" : "light";
         return LoadTemplate()
+            .Replace("%%FONTFACE%%", UiFonts.CssFontFace())
             .Replace("%%ROOTCSS%%", $":root{{{vars}color-scheme:{scheme}}}")
             .Replace("%%STATE%%", StateJson(settings, theme, update))
             .Replace("%%TOKEN%%", PageToken.Value)

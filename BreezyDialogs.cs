@@ -174,7 +174,7 @@ internal class BreezyForm : Form
         ShowInTaskbar = false;
         AutoScaleDimensions = new SizeF(96F, 96F);
         AutoScaleMode = AutoScaleMode.Dpi;
-        Font = new Font(UiFonts.Family, 9.5f);
+        Font = UiFonts.Create(9.5f);
         BackColor = theme.Menu;
         ForeColor = theme.Text;
         ClientSize = size;

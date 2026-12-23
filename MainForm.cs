@@ -73,6 +73,7 @@ window.addEventListener('keydown',function(e){
     private readonly Stack<string> _closedUrls = new();
     private BrowserTab? _current;
     private Task<CoreWebView2Environment>? _envTask;
+    private Task? _cookiePolicy;
     private bool _runtimeWarningShown;
 
     private DownloadsForm? _downloadsForm;
@@ -97,7 +98,7 @@ window.addEventListener('keydown',function(e){
         Text = AppInfo.Name;
         AutoScaleDimensions = new SizeF(96F, 96F);
         AutoScaleMode = AutoScaleMode.Dpi;
-        Font = new Font(UiFonts.Family, 9.5f);
+        Font = UiFonts.Create(9.5f);
         ClientSize = new Size(1280, 820);
         MinimumSize = new Size(760, 480);
         StartPosition = FormStartPosition.CenterScreen;
@@ -135,7 +136,15 @@ window.addEventListener('keydown',function(e){
             if (IsHandleCreated && !IsDisposed) BeginInvoke(new Action(() => SyncSettingsTabs()));
         };
 
-        _toolbar.Address.Box.Font = new Font(UiFonts.Family, 11f);
+        // adres w innym alfabecie (np. japońskim) dostaje czcionkę systemową, żeby nie pokazały się kwadraty
+        var addressFont = UiFonts.Create(11f);
+        var addressBox = _toolbar.Address.Box;
+        addressBox.Font = addressFont;
+        addressBox.TextChanged += (_, _) =>
+        {
+            var font = UiFonts.For(addressBox.Text, addressFont);
+            if (!ReferenceEquals(addressBox.Font, font)) addressBox.Font = font;
+        };
         _bookmarkBar.Bind(_bookmarks);
         _bookmarkBar.Visible = _settings.ShowBookmarksBar;
         _toolbar.ProfileOnLeft = _settings.ProfileButtonSide == "left";
@@ -222,8 +231,29 @@ window.addEventListener('keydown',function(e){
         }
     }
 
+    private const int WmSettingChange = 0x001A;
+
+    /// <summary>Windows przełączył tryb jasny/ciemny: motyw Breezy i „Systemowy” zmieniają się od razu.</summary>
+    private void FollowSystemTheme()
+    {
+        if (!Theme.RefreshSystem() || IsDisposed) return;
+        ApplyTheme(ResolveTheme());
+        _toolbar.Invalidate(true);
+        _bookmarkBar.Invalidate();
+        _tabStrip.Invalidate();
+        RefreshStartPages();
+        SyncSettingsTabs();
+    }
+
     protected override void WndProc(ref Message m)
     {
+        if (m.Msg == WmSettingChange && m.LParam != IntPtr.Zero && Marshal.PtrToStringUni(m.LParam) == "ImmersiveColorSet")
+        {
+            base.WndProc(ref m);
+            if (IsHandleCreated) BeginInvoke(new Action(FollowSystemTheme));
+            return;
+        }
+
         if (!_fullscreen && m.Msg == WmNcCalcSize && m.WParam != IntPtr.Zero)
         {
             // Zostawiamy zwykłe obramowanie z lewej, prawej i dołu (rozciąganie, przyciąganie, cień),
@@ -269,6 +299,7 @@ window.addEventListener('keydown',function(e){
         {
             _wasMinimized = minimized;
             foreach (var tab in _tabs) PostAnim(tab, AnimAllowed && tab == _current);
+            UpdateWind();
         }
     }
 
@@ -280,6 +311,7 @@ window.addEventListener('keydown',function(e){
         base.OnActivated(e);
         _isActive = true;
         if (Current != null) PostAnim(Current, AnimAllowed);
+        UpdateWind();
     }
 
     protected override void OnDeactivate(EventArgs e)
@@ -288,7 +320,12 @@ window.addEventListener('keydown',function(e){
         MenuGuard.CloseAll();
         _isActive = false;
         if (Current != null) PostAnim(Current, false);
+        UpdateWind();
     }
+
+    /// <summary>Delikatne podmuchy wiatru na pasku kart: tylko w Breezy, w aktywnym oknie i gdy animacje są włączone.</summary>
+    private void UpdateWind() =>
+        _tabStrip.Wind = _theme.Breeze && _settings.Animations && _settings.AnimatedBackground && AnimAllowed;
 
     protected override void OnSizeChanged(EventArgs e)
     {
@@ -320,6 +357,8 @@ window.addEventListener('keydown',function(e){
     protected override void OnFormClosing(FormClosingEventArgs e)
     {
         base.OnFormClosing(e);
+        MainMenuPanel.CloseCurrent();
+        _tabStrip.Wind = false;
         _timer.Stop();
         SaveSession();
         _history.Flush();
@@ -343,6 +382,7 @@ window.addEventListener('keydown',function(e){
 
         UpdateProfileButton();
         UpdateBackdrop();
+        UpdateWind();
         UpdateStar();
         UpdateShield();
         Invalidate(true);
@@ -362,6 +402,7 @@ window.addEventListener('keydown',function(e){
     private void WireTabStrip()
     {
         _tabStrip.TabSelected += i => SelectTab(i);
+        _tabStrip.PressEnded += FocusCurrent;
         _tabStrip.TabCloseRequested += i =>
         {
             if (i >= 0 && i < _tabs.Count) CloseTab(_tabs[i]);
@@ -588,6 +629,7 @@ window.addEventListener('keydown',function(e){
         var next = _tabs[index];
         MenuGuard.CloseAll();
         ProfilePanel.CloseCurrent();
+        MainMenuPanel.CloseCurrent();
 
         if (_current != null && _current != next)
         {
@@ -604,8 +646,16 @@ window.addEventListener('keydown',function(e){
         UpdateUi();
         UpdateAddress(true);   // przy zmianie karty adres zawsze pokazuje adres TEJ karty (pusty na nowej)
 
-        if (next.Ready && !next.IsStart) next.View.Focus();
-        else if (next.Ready && next.IsStart) FocusAddress();
+        // w czasie trzymania karty myszą nie przenosimy fokusu – przerwałoby to przeciąganie (patrz PressEnded)
+        if (!_tabStrip.Pressing) FocusCurrent();
+    }
+
+    private void FocusCurrent()
+    {
+        var tab = _current;
+        if (tab == null || !tab.Ready) return;
+        if (tab.IsStart) FocusAddress();
+        else tab.View.Focus();
     }
 
     private void CloseTab(BrowserTab tab)
@@ -709,6 +759,8 @@ window.addEventListener('keydown',function(e){
         if (tab.Closed || tab.Core == null) return false;
         SetViewBackground(tab);
         ConfigureTab(tab, tab.Core);
+        await (_cookiePolicy ??= ApplyCookiePolicyAsync(tab.Core));   // zanim załaduje się pierwsza strona
+        if (tab.Closed || tab.Core == null) return false;
         if (!tab.Revealed) _ = RevealLaterAsync(tab);
 
         if (!tab.IsPopup)
@@ -722,6 +774,43 @@ window.addEventListener('keydown',function(e){
         SetMemoryLevel(tab, tab == _current);
         if (tab == _current && tab.IsStart) FocusAddress();
         return true;
+    }
+
+    /// <summary>
+    /// Ciasteczka i dane stron leżą w folderze profilu i WebView2 sam zapisuje je między uruchomieniami.
+    /// Jeśli wyłączono „Pamiętaj logowania”, kasujemy je raz na starcie – zanim otworzy się pierwsza strona.
+    /// </summary>
+    private async Task ApplyCookiePolicyAsync(CoreWebView2 core)
+    {
+        if (_settings.KeepCookies) return;
+        try
+        {
+            await core.Profile.ClearBrowsingDataAsync(CoreWebView2BrowsingDataKinds.Cookies |
+                CoreWebView2BrowsingDataKinds.LocalStorage | CoreWebView2BrowsingDataKinds.IndexedDb);
+        }
+        catch (Exception ex)
+        {
+            ErrorLog.Write(ex, "czyszczenie ciasteczek przy starcie");
+        }
+    }
+
+    private void ShowCookies()
+    {
+        var core = _tabs.Where(t => t.IsSettings).Concat(_tabs).Select(t => t.Core).FirstOrDefault(c => c != null);
+        if (core == null)
+        {
+            _toast.ShowToast("Silnik przeglądarki jeszcze się uruchamia – spróbuj za chwilę.");
+            return;
+        }
+        try
+        {
+            using var dialog = new CookiesForm(_theme, core.CookieManager);
+            dialog.ShowDialog(this);
+        }
+        catch (Exception ex)
+        {
+            ErrorLog.Report(ex, "okno ciasteczek");
+        }
     }
 
     private void ShowRuntimeMissing()
@@ -1408,36 +1497,37 @@ window.addEventListener('keydown',function(e){
     private void ShowMainMenu()
     {
         if (MenuGuard.ClosedJustNow("main")) return; // to samo kliknięcie właśnie zamknęło menu
-        MenuGuard.SetKey("main");
-        var menu = NewMenu();
-        menu.Items.Add(MenuEntry("Nowa karta", () => AddTab(null, false), "Ctrl+T", IconKind.Plus));
-        menu.Items.Add(MenuEntry("Otwórz ponownie zamkniętą kartę", ReopenClosed, "Ctrl+Shift+T", IconKind.Reload));
-        menu.Items.Add(new ToolStripSeparator());
-        menu.Items.Add(MenuEntry("Dodaj stronę do zakładek", ToggleBookmark, "Ctrl+D", IconKind.Bookmark));
-        menu.Items.Add(MenuEntry("Pasek zakładek", ToggleBookmarksBar, null, IconKind.Bookmark, _settings.ShowBookmarksBar));
-        menu.Items.Add(MenuEntry("Historia", ShowHistory, "Ctrl+H", IconKind.History));
-        menu.Items.Add(MenuEntry("Pobrane", () => ShowDownloads(false), "Ctrl+J", IconKind.Download));
-        menu.Items.Add(new ToolStripSeparator());
-        menu.Items.Add(MenuEntry("Przetłumacz stronę", TranslatePage, null, IconKind.Globe));
-        menu.Items.Add(MenuEntry("Otwórz plik (PDF, HTML)…", OpenFile, "Ctrl+O", IconKind.Folder));
-        menu.Items.Add(MenuEntry("Drukuj…", () => { _ = Current?.Core?.ExecuteScriptAsync("window.print()"); }, null, IconKind.Print));
-        menu.Items.Add(MenuEntry("Narzędzia deweloperskie", () => Current?.Core?.OpenDevToolsWindow(), "F12", IconKind.Code));
-        menu.Items.Add(new ToolStripSeparator());
+        MenuGuard.CloseAll();
+        ProfilePanel.CloseCurrent();
+        MainMenuPanel.CloseCurrent();
 
-        var themes = SubMenu("Motyw", IconKind.Theme);
-        foreach (var theme in Theme.All)
+        var themes = Theme.All.Select(theme => MainMenuPanel.Item(theme.Name, IconKind.None, () => SetTheme(theme),
+            isChecked: theme.Name == _theme.Name, swatch: theme.Flat(theme.ChromeSolid)));
+
+        var entries = new List<MainMenuPanel.Entry>
         {
-            var t = theme;
-            themes.DropDownItems.Add(MenuEntry(t.Name, () => SetTheme(t), null, IconKind.None, t.Name == _theme.Name));
-        }
-        menu.Items.Add(themes);
+            MainMenuPanel.Item("Nowa karta", IconKind.Plus, () => AddTab(null, false), "Ctrl+T"),
+            MainMenuPanel.Item("Przywróć zamkniętą kartę", IconKind.Reload, ReopenClosed, "Ctrl+Shift+T"),
+            MainMenuPanel.Line(),
+            MainMenuPanel.Item("Dodaj stronę do zakładek", IconKind.Bookmark, ToggleBookmark, "Ctrl+D"),
+            MainMenuPanel.Item("Pasek zakładek", IconKind.Bookmark, ToggleBookmarksBar, isChecked: _settings.ShowBookmarksBar),
+            MainMenuPanel.Item("Historia", IconKind.History, ShowHistory, "Ctrl+H"),
+            MainMenuPanel.Item("Pobrane", IconKind.Download, () => ShowDownloads(false), "Ctrl+J"),
+            MainMenuPanel.Line(),
+            MainMenuPanel.Item("Przetłumacz stronę", IconKind.Globe, TranslatePage),
+            MainMenuPanel.Item("Otwórz plik (PDF, HTML)…", IconKind.Folder, OpenFile, "Ctrl+O"),
+            MainMenuPanel.Item("Drukuj…", IconKind.Print, () => { _ = Current?.Core?.ExecuteScriptAsync("window.print()"); }),
+            MainMenuPanel.Item("Narzędzia deweloperskie", IconKind.Code, () => Current?.Core?.OpenDevToolsWindow(), "F12"),
+            MainMenuPanel.Line(),
+            MainMenuPanel.Expandable("Motyw", IconKind.Theme, _theme.Name, themes),
+            MainMenuPanel.Item("Pełny ekran", IconKind.Fullscreen, () => SetFullscreen(!_fullscreen), "F11"),
+            MainMenuPanel.Line(),
+            MainMenuPanel.Item("Ustawienia", IconKind.Gear, OpenSettings, "Ctrl+,"),
+            MainMenuPanel.Item("O programie " + AppInfo.Name, IconKind.Info, ShowAbout),
+        };
 
-        menu.Items.Add(MenuEntry("Pełny ekran", () => SetFullscreen(!_fullscreen), "F11", IconKind.Fullscreen));
-        menu.Items.Add(new ToolStripSeparator());
-        menu.Items.Add(MenuEntry("Ustawienia", OpenSettings, "Ctrl+,", IconKind.Gear));
-        menu.Items.Add(MenuEntry("O programie " + AppInfo.Name, ShowAbout, null, IconKind.Info));
-
-        menu.Show(_toolbar.Menu, new Point(_toolbar.Menu.Width, _toolbar.Menu.Height), ToolStripDropDownDirection.BelowLeft);
+        var menu = new MainMenuPanel(_theme, entries, ShortcutFor);
+        menu.ShowBelow(this, _toolbar.Menu.PointToScreen(new Point(_toolbar.Menu.Width, _toolbar.Menu.Height)));
     }
 
     private void ShowProfileMenu()
@@ -1774,6 +1864,7 @@ window.addEventListener('keydown',function(e){
                 break;
             }
             case "AnimatedBackground": _settings.AnimatedBackground = value.GetBoolean(); break;
+            case "KeepCookies": _settings.KeepCookies = value.GetBoolean(); break;
             case "AccentColor":
             {
                 var text = value.GetString() ?? "";
@@ -1898,6 +1989,7 @@ window.addEventListener('keydown',function(e){
                 break;
             }
             case "clearData": _ = ClearDataFromSettingsAsync(); break;
+            case "manageCookies": ShowCookies(); break;
             case "openLogs": OpenLogFolder(); break;
             case "restoreTiles":
                 _tiles.RestoreDefaults();
@@ -2011,31 +2103,39 @@ window.addEventListener('keydown',function(e){
         }
     }
 
+    private static string? ComboFor(Keys keyData) => keyData switch
+    {
+        Keys.Control | Keys.T => "ctrl+t",
+        Keys.Control | Keys.W => "ctrl+w",
+        Keys.Control | Keys.Shift | Keys.T => "ctrl+shift+t",
+        Keys.Control | Keys.Tab => "ctrl+tab",
+        Keys.Control | Keys.Shift | Keys.Tab => "ctrl+shift+tab",
+        Keys.Control | Keys.L => "ctrl+l",
+        Keys.F6 => "f6",
+        Keys.Control | Keys.D => "ctrl+d",
+        Keys.Control | Keys.H => "ctrl+h",
+        Keys.Control | Keys.J => "ctrl+j",
+        Keys.Control | Keys.O => "ctrl+o",
+        Keys.Control | Keys.Oemcomma => "ctrl+,",
+        Keys.F11 => "f11",
+        Keys.F5 => "f5",
+        Keys.Control | Keys.R => "ctrl+r",
+        Keys.Alt | Keys.Left => "alt+left",
+        Keys.Alt | Keys.Right => "alt+right",
+        Keys.Alt | Keys.Home => "alt+home",
+        _ => null,
+    };
+
+    /// <summary>Akcja skrótu klawiszowego naciśniętego przy otwartym menu (menu zwija się i ją wykonuje).</summary>
+    private Action? ShortcutFor(Keys keyData)
+    {
+        var combo = ComboFor(keyData);
+        return combo == null ? null : () => HandleShortcut(combo);
+    }
+
     protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
     {
-        string? combo = keyData switch
-        {
-            Keys.Control | Keys.T => "ctrl+t",
-            Keys.Control | Keys.W => "ctrl+w",
-            Keys.Control | Keys.Shift | Keys.T => "ctrl+shift+t",
-            Keys.Control | Keys.Tab => "ctrl+tab",
-            Keys.Control | Keys.Shift | Keys.Tab => "ctrl+shift+tab",
-            Keys.Control | Keys.L => "ctrl+l",
-            Keys.F6 => "f6",
-            Keys.Control | Keys.D => "ctrl+d",
-            Keys.Control | Keys.H => "ctrl+h",
-            Keys.Control | Keys.J => "ctrl+j",
-            Keys.Control | Keys.O => "ctrl+o",
-            Keys.Control | Keys.Oemcomma => "ctrl+,",
-            Keys.F11 => "f11",
-            Keys.F5 => "f5",
-            Keys.Control | Keys.R => "ctrl+r",
-            Keys.Alt | Keys.Left => "alt+left",
-            Keys.Alt | Keys.Right => "alt+right",
-            Keys.Alt | Keys.Home => "alt+home",
-            _ => null,
-        };
-
+        var combo = ComboFor(keyData);
         if (combo != null && HandleShortcut(combo)) return true;
 
         if (keyData == Keys.Escape && _fullscreen)

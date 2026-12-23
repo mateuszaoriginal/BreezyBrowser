@@ -10,7 +10,7 @@ internal interface IAnimated
 
 /// <summary>
 /// Jeden wspólny zegar animacji interfejsu (karty, przyciski, menu).
-/// Timer działa tylko wtedy, gdy coś się animuje (ok. 120–150 ms), a potem jest zatrzymany,
+/// Timer działa tylko wtedy, gdy coś się animuje (ok. 180–350 ms), a potem jest zatrzymany,
 /// więc w bezruchu program nie zużywa procesora.
 /// </summary>
 internal static class AnimClock
@@ -69,10 +69,10 @@ internal static class AnimClock
     }
 
     /// <summary>
-    /// Przesuwa wartość w stronę celu (wygładzanie wykładnicze: ok. 95% drogi po ~120 ms).
+    /// Przesuwa wartość w stronę celu (wygładzanie wykładnicze: ok. 95% drogi po ~180 ms).
     /// Zwraca true, jeśli wartość jeszcze nie doszła do celu.
     /// </summary>
-    public static bool Move(ref float value, float target, float dt, float eps = 0.004f, float speed = 26f)
+    public static bool Move(ref float value, float target, float dt, float eps = 0.004f, float speed = 17f)
     {
         if (!Enabled)
         {
@@ -89,6 +89,27 @@ internal static class AnimClock
         return true;
     }
 
+    /// <summary>
+    /// Sprężyna bez odbicia (tłumienie krytyczne): ruch łagodnie się rozpędza i miękko wyhamowuje, ok. 300 ms.
+    /// Używana do kart. velocity to bieżąca prędkość (trzymana obok wartości).
+    /// Zwraca true, dopóki ruch trwa.
+    /// </summary>
+    public static bool Spring(ref float value, ref float velocity, float target, float dt, float omega = 18f)
+    {
+        var d = value - target;
+        if (!Enabled || (MathF.Abs(d) < 0.4f && MathF.Abs(velocity) < 6f))
+        {
+            value = target;
+            velocity = 0f;
+            return false;
+        }
+        var decay = MathF.Exp(-omega * dt);
+        var temp = (velocity + omega * d) * dt;
+        velocity = (velocity - omega * temp) * decay;
+        value = target + (d + temp) * decay;
+        return true;
+    }
+
     /// <summary>Kolor z przezroczystością pomnożoną przez factor (0–1).</summary>
     public static Color Fade(Color c, float factor)
     {
@@ -97,9 +118,12 @@ internal static class AnimClock
     }
 }
 
-/// <summary>Płynne pojawienie się menu (przezroczystość 0 → 1 w ok. 120 ms). Zawsze kończy z pełną widocznością.</summary>
+/// <summary>Płynne pojawienie się menu (ok. 180 ms). Zawsze kończy w docelowej, lekko przezroczystej postaci.</summary>
 internal sealed class MenuFader : IAnimated
 {
+    /// <summary>Docelowa widoczność menu: odrobinę przezroczyste, ale tekst zostaje czytelny.</summary>
+    public const double Translucency = 0.95;
+
     private readonly ToolStripDropDown _menu;
     private float _t;
 
@@ -123,8 +147,8 @@ internal sealed class MenuFader : IAnimated
     /// <summary>Przed pokazaniem menu: ustawia pełną przezroczystość, żeby nie błysnęło zanim ruszy animacja.</summary>
     public void Prime() => TrySet(0.0);
 
-    /// <summary>Menu nigdy nie może zostać półprzezroczyste ani niewidoczne (np. po przerwaniu animacji).</summary>
-    public void Finish() => TrySet(1.0);
+    /// <summary>Menu nigdy nie może zostać niewidoczne (np. po przerwaniu animacji).</summary>
+    public void Finish() => TrySet(Translucency);
 
     private void TrySet(double opacity)
     {
@@ -145,13 +169,13 @@ internal sealed class MenuFader : IAnimated
             Finish();
             return false;
         }
-        _t += dt / 0.12f;
+        _t += dt / 0.18f;
         if (_t >= 1f)
         {
             Finish();
             return false;
         }
-        TrySet(1f - (1f - _t) * (1f - _t)); // łagodne wyhamowanie
+        TrySet(Translucency * (1f - (1f - _t) * (1f - _t))); // łagodne wyhamowanie
         return true;
     }
 }

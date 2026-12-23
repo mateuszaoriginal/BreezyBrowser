@@ -7,13 +7,31 @@ internal enum IconKind
     None, Back, Forward, Reload, Stop, Home, Star, Shield, Download, Menu, Plus, Lock, Search, Close, Bookmark, Warning,
     Minimize, Maximize, Restore, History, Gear, Print, Globe, Code, Fullscreen, Info, Check, Copy, Folder, Theme
 }
-/// <summary>Czcionki używane przy rysowaniu pasków – tworzone raz, nie przy każdym odświeżeniu.</summary>
+/// <summary>
+/// Czcionka interfejsu: Manrope (SIL OFL 1.1, patrz LICENSE-Manrope.txt), wkompilowana w program.
+/// Gdyby nie dało się jej wczytać (albo brakuje plików .ttf), zostaje systemowa Segoe UI.
+/// Czcionki do pasków są tworzone raz, nie przy każdym odświeżeniu.
+/// </summary>
 internal static class UiFonts
 {
-    /// <summary>Segoe UI Variable (Windows 11), a gdy jej nie ma – zwykła Segoe UI.</summary>
-    public static readonly string Family = Resolve();
+    [DllImport("gdi32.dll")]
+    private static extern IntPtr AddFontMemResourceEx(IntPtr data, uint size, IntPtr reserved, out uint count);
 
-    private static string Resolve()
+    private const string RegularFile = "Manrope-Regular.ttf";
+    private const string StrongFile = "Manrope-SemiBold.ttf";
+
+    /// <summary>Nazwa czcionki na stronie startowej i w Ustawieniach (patrz CssFontFace).</summary>
+    public const string CssFamily = "BreezyUI";
+
+    // Kolejność pól ma znaczenie: najpierw wczytanie plików, potem tworzenie czcionek.
+    private static readonly PrivateFontCollection Private = new();
+    private static readonly string SystemFamily = ResolveSystem();
+    private static readonly bool Loaded = Load(RegularFile) & Load(StrongFile);
+    private static readonly FontFamily? RegularFamily = Find("Manrope");
+    private static readonly FontFamily? StrongFamily = Find("Manrope SemiBold");
+    private static string? _css;
+
+    private static string ResolveSystem()
     {
         try
         {
@@ -26,17 +44,111 @@ internal static class UiFonts
         }
     }
 
-    public static readonly Font Letter = new(Family, 9.5f, FontStyle.Bold);
-    public static readonly Font Badge = new(Family, 7f, FontStyle.Bold);
-    public static readonly Font Bookmark = new(Family, 9.5f);
-    public static readonly Font BookmarkInitial = new(Family, 7.5f, FontStyle.Bold);
+    private static byte[]? Resource(string name)
+    {
+        try
+        {
+            using var stream = System.Reflection.Assembly.GetExecutingAssembly().GetManifestResourceStream(name);
+            if (stream == null) return null;
+            using var ms = new MemoryStream();
+            stream.CopyTo(ms);
+            return ms.ToArray();
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// Wczytuje czcionkę z programu do pamięci. Potrzebne są dwa zgłoszenia: GDI+ (rysowanie pasków)
+    /// i GDI (pola tekstowe, menu). Pamięć zostaje zajęta do końca działania programu (tego wymaga Windows).
+    /// </summary>
+    private static bool Load(string file)
+    {
+        try
+        {
+            var data = Resource(file);
+            if (data == null) return false;
+            var memory = Marshal.AllocCoTaskMem(data.Length);
+            Marshal.Copy(data, 0, memory, data.Length);
+            Private.AddMemoryFont(memory, data.Length);
+            AddFontMemResourceEx(memory, (uint)data.Length, IntPtr.Zero, out _);
+            return true;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    private static FontFamily? Find(string name)
+    {
+        try
+        {
+            return Loaded ? Private.Families.FirstOrDefault(f => f.Name == name) : null;
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    /// <summary>Nowa czcionka interfejsu w podanym rozmiarze (strong = półgruba).</summary>
+    public static Font Create(float size, bool strong = false)
+    {
+        var family = strong ? StrongFamily : RegularFamily;
+        if (family != null)
+        {
+            try { return new Font(family, size, FontStyle.Regular); }
+            catch (ArgumentException) { /* niżej czcionka systemowa */ }
+        }
+        return new Font(SystemFamily, size, strong ? FontStyle.Bold : FontStyle.Regular);
+    }
+
+    /// <summary>
+    /// Tytuły stron i nazwy plików mogą mieć znaki, których Manrope nie ma (np. japońskie, arabskie, emoji).
+    /// Wtedy używamy czcionki systemowej, żeby zamiast liter nie było kwadratów.
+    /// </summary>
+    public static Font For(string? text, Font preferred)
+    {
+        foreach (var ch in text ?? "")
+        {
+            var covered = ch < 0x0530 || (ch >= 0x1E00 && ch <= 0x20CF);
+            if (!covered) return preferred == TabActive || preferred == UiBold ? SystemStrong : SystemRegular;
+        }
+        return preferred;
+    }
+
+    /// <summary>Reguły @font-face dla stron wbudowanych (czcionka jest wstawiana w stronę, nic nie idzie z internetu).</summary>
+    public static string CssFontFace()
+    {
+        if (_css != null) return _css;
+        var regular = Resource(RegularFile);
+        var strong = Resource(StrongFile);
+        if (regular == null || strong == null) return _css = "";
+
+        static string Face(byte[] data, string weight) =>
+            "@font-face{font-family:\"" + CssFamily + "\";font-style:normal;font-weight:" + weight +
+            ";font-display:swap;src:url(data:font/ttf;base64," + Convert.ToBase64String(data) + ") format(\"truetype\")}\n";
+
+        return _css = Face(regular, "100 500") + Face(strong, "501 900");
+    }
+
+    private static readonly Font SystemRegular = new(SystemFamily, 9.5f);
+    private static readonly Font SystemStrong = new(SystemFamily, 9.5f, FontStyle.Bold);
+
+    public static readonly Font Letter = Create(9.5f, true);
+    public static readonly Font Badge = Create(7f, true);
+    public static readonly Font Bookmark = Create(9.25f);
+    public static readonly Font BookmarkInitial = Create(7.5f, true);
     /// <summary>Tytuły kart: odrobinę większe, czytelne.</summary>
-    public static readonly Font Tab = new(Family, 9.75f);
-    public static readonly Font TabActive = new(Family, 9.75f, FontStyle.Bold);
-    public static readonly Font Ui = new(Family, 9.5f);
-    public static readonly Font UiBold = new(Family, 9.5f, FontStyle.Bold);
-    public static readonly Font Title = new(Family, 15f, FontStyle.Bold);
-    public static readonly Font Small = new(Family, 8.75f);
+    public static readonly Font Tab = Create(9.5f);
+    public static readonly Font TabActive = Create(9.5f, true);
+    public static readonly Font Ui = Create(9.5f);
+    public static readonly Font UiBold = Create(9.5f, true);
+    public static readonly Font Title = Create(15f, true);
+    public static readonly Font Small = Create(8.5f);
 }
 
 internal static class Gfx
