@@ -85,5 +85,3 @@ jobs:
           files: |
             dist/BreezyBrowser-Setup-${{ steps.ver.outputs.version }}.exe
             BreezyBrowser-${{ steps.ver.outputs.version }}-portable-win-x64.zip
-Setup-1.1.0.exe
-            BreezyBrowser-1.1.0-portable-win-x64.zip
