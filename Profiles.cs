@@ -97,6 +97,13 @@ internal static class Profiles
         return list;
     }
 
+    /// <summary>Uruchamia okno prywatne (InPrivate) dla bieżącego profilu.</summary>
+    public static void LaunchPrivate()
+    {
+        var exe = Environment.ProcessPath ?? Application.ExecutablePath;
+        Process.Start(new ProcessStartInfo(exe, $"--profile=\"{Current}\" --private") { UseShellExecute = false });
+    }
+
     /// <summary>Uruchamia nowe okno przeglądarki z wybranym profilem.</summary>
     public static void Launch(string name)
     {
@@ -124,6 +131,13 @@ internal static class Json
             // uszkodzony plik – zaczynamy od pustych danych
         }
         return new T();
+    }
+
+    /// <summary>Czas ostatniego zapisu pliku (default, gdy go nie ma) – do wykrywania zmian z innego okna.</summary>
+    public static DateTime Stamp(string path)
+    {
+        try { return File.Exists(path) ? File.GetLastWriteTimeUtc(path) : default; }
+        catch { return default; }
     }
 
     public static void Write<T>(string path, T value)

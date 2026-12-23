@@ -39,15 +39,16 @@ nav{position:sticky;top:0;height:100vh;padding:36px 20px;display:flex;flex-direc
 .brand{display:flex;align-items:center;gap:12px;margin:0 8px 22px}
 .brand svg{width:40px;height:40px}
 .brand b{font-size:19px;font-weight:700}
-.brand small{display:block;color:var(--dim);font-size:12px;margin-top:2px}
+.brand small{display:block;color:var(--text);opacity:.85;font-size:12px;margin-top:2px}
 nav a{display:block;padding:11px 16px;border-radius:14px;color:var(--dim);text-decoration:none;font-size:15px;cursor:pointer;
   border:1px solid transparent;transition:background-color .14s ease,color .14s ease,border-color .14s ease}
+nav a{color:var(--text)}
 nav a:hover{background:var(--hover);color:var(--text);border-color:var(--hb)}
 nav a.on{background:var(--accent-soft);color:var(--text);box-shadow:inset 3px 0 0 var(--accent)}
 
 main{padding:36px 28px 120px 8px}
 h1{font-size:30px;margin:0 0 6px}
-.lead{color:var(--dim);margin:0 0 34px}
+.lead{color:var(--text);opacity:.88;margin:0 0 34px}
 section{margin-bottom:44px;scroll-margin-top:24px}
 section>h2{font-size:20px;margin:0 0 16px;font-weight:650}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:24px;padding:8px 28px;box-shadow:var(--shadow);
@@ -101,9 +102,14 @@ button.danger.armed{background:var(--danger);color:#2a0606;border-color:transpar
 
 /* Przyciski wyboru (segmenty) */
 .seg{display:inline-flex;padding:4px;gap:4px;border-radius:16px;background:var(--panel2);border:1px solid var(--line)}
-.seg button{height:34px;border:0;background:transparent;border-radius:12px;padding:0 16px;color:var(--dim)}
+.seg button{height:34px;border:0;background:transparent;border-radius:12px;padding:0 16px;color:var(--dim);white-space:nowrap}
 .seg button:hover{background:var(--hover);color:var(--text)}
 .seg button.on{background:var(--accent);color:var(--on);font-weight:600}
+/* miniatury kształtów kart */
+.sh{display:inline-block;width:22px;height:13px;margin-right:8px;vertical-align:-1px;border:1.5px solid currentColor}
+.sh.semi{border-radius:7px 7px 0 0;border-bottom-color:transparent}
+.sh.pill{border-radius:13px}
+.sh.square{border-radius:0;border-bottom-color:transparent}
 
 /* Karty motywów i tapet */
 .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:12px}
@@ -118,7 +124,7 @@ button.danger.armed{background:var(--danger);color:#2a0606;border-color:transpar
 .photoinfo{color:var(--dim);font-size:13px}
 
 .hint{color:var(--dim);font-size:13px}
-.about{color:var(--dim);font-size:13.5px;line-height:1.7;padding:6px 0 18px}
+.about{color:var(--text);font-size:13.5px;line-height:1.7;padding:6px 0 18px}
 .about b{color:var(--text);font-weight:600}
 .saved{position:fixed;right:24px;bottom:22px;box-shadow:var(--shadow);background:var(--solid);border:1px solid var(--line);border-radius:14px;padding:10px 16px;
   font-size:13px;color:var(--dim);opacity:0;transform:translateY(6px);transition:opacity .2s ease,transform .2s ease;pointer-events:none}
@@ -155,7 +161,7 @@ button.danger.armed{background:var(--danger);color:#2a0606;border-color:transpar
     <h2>Wygląd</h2>
     <div class="card">
       <div class="row col">
-        <div class="lbl"><b>Motyw</b><span>Kolory pasków, menu i okien.</span></div>
+        <div class="lbl"><b>Motyw</b><span>Żywe kolory na nowej karcie, a na paskach i w menu spokojne, przydymione szkło w tym samym odcieniu.</span></div>
         <div class="cards" id="themes"></div>
       </div>
       <div class="row col">
@@ -176,7 +182,7 @@ button.danger.armed{background:var(--danger);color:#2a0606;border-color:transpar
         <div class="ctl"><input type="color" id="accent"><button id="accentReset" type="button">Domyślny</button></div>
       </div>
       <div class="row">
-        <div class="lbl"><b>Zaokrąglenie rogów</b><span>Jak okrągłe są karty, paski i pola.</span></div>
+        <div class="lbl"><b>Zaokrąglenie rogów</b><span>Jak okrągłe są paski, menu i pola.</span></div>
         <div class="seg" data-k="CornerRadius">
           <button type="button" data-v="small">Małe</button><button type="button" data-v="medium">Średnie</button><button type="button" data-v="full">Pełne</button>
         </div>
@@ -242,9 +248,9 @@ button.danger.armed{background:var(--danger);color:#2a0606;border-color:transpar
         <label class="sw"><input type="checkbox" data-k="ShowBookmarksBar"><span></span></label>
       </div>
       <div class="row">
-        <div class="lbl"><b>Kształt kart</b><span>Zaokrąglone, lekko zaokrąglone albo prostokątne.</span></div>
+        <div class="lbl"><b>Kształt kart</b><span>Półokrągłe mają miękkie górne rogi, okrągłe wyglądają jak pigułki, prostokątne mają ostre rogi.</span></div>
         <div class="seg" data-k="TabShape">
-          <button type="button" data-v="rounded">Zaokrąglone</button><button type="button" data-v="soft">Lekko</button><button type="button" data-v="square">Prostokątne</button>
+          <button type="button" data-v="semi"><i class="sh semi"></i>Półokrągłe</button><button type="button" data-v="pill"><i class="sh pill"></i>Okrągłe</button><button type="button" data-v="square"><i class="sh square"></i>Prostokątne</button>
         </div>
       </div>
       <div class="row">
@@ -344,13 +350,13 @@ window.addEventListener('scroll',spy,{passive:true});window.addEventListener('re
 
 /* Karty motywów i tapet */
 var WALLBG={
- breezy:'linear-gradient(172deg,#1fb9b3,#0f8f9b 45%,#0a5a78)',
- niebo:'linear-gradient(172deg,#8fd0f5,#cfeaff 55%,#f4faff)',
- jasny:'linear-gradient(172deg,#f7f9fc,#e9eef5)',
- szklo:'linear-gradient(155deg,#0f3350,#12597a 50%,#0f766e)',
+ breezy:'linear-gradient(168deg,#13857f,#072f3c)',
+ niebo:'linear-gradient(172deg,#57b8f2,#a9ddff 46%,#eaf7ff)',
+ jasny:'linear-gradient(172deg,#ffffff,#d3e0f5)',
+ szklo:'linear-gradient(155deg,#0b3d66,#0f6f96 48%,#0f8a7c)',
  zmierzch:'linear-gradient(172deg,#0d1030,#1a1745 40%,#3a2250)',
  las:'linear-gradient(172deg,#04140e,#0f3a2a 60%,#0b2f3a)',
- grafit:'linear-gradient(172deg,#0f1114,#1f2329)',
+ grafit:'linear-gradient(172deg,#0b0d11,#1a2230)',
  poranek:'linear-gradient(172deg,#bfe3fb,#ffffff)',
  photo:'repeating-linear-gradient(45deg,#1b4a55 0 10px,#235b68 10px 20px)'
 };
@@ -396,7 +402,7 @@ function render(){
   renderUpdate();
   document.documentElement.setAttribute('data-breeze',S.themeWallpaper==='breezy'?'on':'off');
   document.documentElement.setAttribute('data-dark',S.dark?'on':'off');
-  WALLBG.breezy=S.dark?'linear-gradient(168deg,#45676c,#27434a 68%,#1e353c)':'linear-gradient(168deg,#f1f8f8,#cbdfe1 70%,#bbd3d6)';
+  WALLBG.breezy=S.dark?'linear-gradient(168deg,#13857f,#0a4f5c 68%,#072f3c)':'linear-gradient(168deg,#e4fbf7,#8fdcd8 70%,#74c9d2)';
   pick($('themes'),S.themes.map(function(t){return{id:t.name,name:t.name,cls:'th',
     html:'<i style="background:'+t.bar+'"></i><i style="background:'+t.page+'"><i style="display:block;height:5px;width:60%;margin:8px;border-radius:4px;background:'+t.accent+'"></i></i>'}}),S.Theme,function(id){set('Theme',id)});
   pick($('walls'),WALLS.map(function(w){return{id:w[0],name:w[1],bg:w[0]==='auto'?WALLBG[S.themeWallpaper]:WALLBG[w[0]]}}),S.Wallpaper,function(id){

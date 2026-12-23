@@ -92,7 +92,7 @@ internal static class StartPage
         }
     }
 
-    public static string Build(AppSettings settings, TileStore tiles, Theme theme)
+    public static string Build(AppSettings settings, TileStore tiles, Theme theme, bool isPrivate = false)
     {
         // „auto” = tapeta dobrana do motywu; wybrana ręcznie tapeta zostaje niezależnie od motywu
         var wall = settings.Wallpaper == "auto" ? theme.Wallpaper : settings.Wallpaper;
@@ -125,13 +125,13 @@ internal static class StartPage
         // kolor tła do czasu narysowania tapety (żeby nie było białego mignięcia)
         var baseColor = (photo != null ? "photo" : wall) switch
         {
-            "breezy" => theme.Dark ? "#2a474d" : "#dbeaeb",
-            "niebo" => "#cfeaff",
-            "jasny" => "#eef2f7",
-            "szklo" => "#12597a",
+            "breezy" => theme.Dark ? "#0d6a70" : "#b9eee6",
+            "niebo" => "#a9ddff",
+            "jasny" => "#e9f0fb",
+            "szklo" => "#0f6f96",
             "zmierzch" => "#1a1745",
             "las" => "#0a2a1c",
-            "grafit" => "#181b20",
+            "grafit" => "#12161e",
             "poranek" => "#e6f4ff",
             _ => "#0a1a22",
         };
@@ -156,6 +156,7 @@ internal static class StartPage
 
         return LoadTemplate()
             .Replace("%%FONTFACE%%", UiFonts.CssFontFace())
+            .Replace("%%PRIVCLASS%%", isPrivate ? "" : "hide")
             .Replace("%%WALL%%", photo != null ? "photo" : wall)
             .Replace("%%TONE%%", tone)
             .Replace("%%RS%%", rs)

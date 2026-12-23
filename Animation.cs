@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Runtime.InteropServices;
 
 namespace WindBrowser;
 
@@ -15,7 +16,14 @@ internal interface IAnimated
 /// </summary>
 internal static class AnimClock
 {
-    private static readonly System.Windows.Forms.Timer Timer = new() { Interval = 15 };
+    [DllImport("winmm.dll", EntryPoint = "timeBeginPeriod")]
+    private static extern uint TimeBeginPeriod(uint milliseconds);
+
+    [DllImport("winmm.dll", EntryPoint = "timeEndPeriod")]
+    private static extern uint TimeEndPeriod(uint milliseconds);
+
+    private static readonly System.Windows.Forms.Timer Timer = new() { Interval = 10 };
+    private static bool _precise;
     private static readonly List<IAnimated> Active = new();
     private static long _last;
 
@@ -44,7 +52,27 @@ internal static class AnimClock
         if (!Timer.Enabled)
         {
             _last = Stopwatch.GetTimestamp();
+            Precision(true);
             Timer.Start();
+        }
+    }
+
+    /// <summary>
+    /// Na czas animacji prosimy Windows o dokładniejszy zegar (bez tego klatki wypadają co 15–31 ms i ruch szarpie).
+    /// Po animacji wraca zwykła dokładność, więc w bezruchu nic nie kosztuje.
+    /// </summary>
+    private static void Precision(bool on)
+    {
+        if (_precise == on) return;
+        try
+        {
+            if (on) TimeBeginPeriod(1);
+            else TimeEndPeriod(1);
+            _precise = on;
+        }
+        catch
+        {
+            // bez winmm.dll animacje działają jak dawniej
         }
     }
 
@@ -65,7 +93,11 @@ internal static class AnimClock
             catch { again = false; }
             if (!again && i < Active.Count) Active.RemoveAt(i);
         }
-        if (Active.Count == 0) Timer.Stop();
+        if (Active.Count == 0)
+        {
+            Timer.Stop();
+            Precision(false);
+        }
     }
 
     /// <summary>
@@ -122,7 +154,7 @@ internal static class AnimClock
 internal sealed class MenuFader : IAnimated
 {
     /// <summary>Docelowa widoczność menu: odrobinę przezroczyste, ale tekst zostaje czytelny.</summary>
-    public const double Translucency = 0.95;
+    public const double Translucency = 0.94;
 
     private readonly ToolStripDropDown _menu;
     private float _t;

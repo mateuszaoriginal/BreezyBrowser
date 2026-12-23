@@ -22,14 +22,17 @@ internal static class Program
 
         // Każdy profil to osobny katalog z ustawieniami, historią, zakładkami i ciasteczkami.
         var profile = Profiles.DefaultName;
+        var isPrivate = false;
         foreach (var arg in args)
         {
+            if (arg.Equals("--private", StringComparison.OrdinalIgnoreCase))
+                isPrivate = true;
             if (arg.StartsWith("--profile=", StringComparison.OrdinalIgnoreCase))
                 profile = arg["--profile=".Length..].Trim('"');
         }
         Profiles.Use(profile);
 
         ApplicationConfiguration.Initialize();
-        Application.Run(new MainForm());
+        Application.Run(new MainForm(isPrivate));
     }
 }

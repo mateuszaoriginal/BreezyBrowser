@@ -61,12 +61,12 @@ internal static class SettingsPage
     /// <summary>Tło strony Ustawień: ta sama tapeta, co na stronie startowej danego motywu.</summary>
     private static string WallGradient(string wall, bool dark) => wall switch
     {
-        "breezy" when dark => "linear-gradient(168deg,#45676c 0%,#33535a 34%,#27434a 68%,#1e353c 100%)",
-        "breezy" => "linear-gradient(168deg,#f1f8f8 0%,#dfedee 36%,#cbdfe1 70%,#bbd3d6 100%)",
-        "niebo" => "linear-gradient(172deg,#8fd0f5 0%,#cfeaff 52%,#f4faff 100%)",
-        "jasny" => "linear-gradient(172deg,#f9fbfd 0%,#eef2f7 55%,#e4eaf2 100%)",
-        "szklo" => "linear-gradient(155deg,#0f3350 0%,#12597a 48%,#0f766e 100%)",
-        "grafit" => "linear-gradient(172deg,#0f1114 0%,#181b20 45%,#1f2329 100%)",
+        "breezy" when dark => "linear-gradient(168deg,#13857f 0%,#0d6a70 34%,#0a4f5c 68%,#072f3c 100%)",
+        "breezy" => "linear-gradient(168deg,#e4fbf7 0%,#b9eee6 36%,#8fdcd8 70%,#74c9d2 100%)",
+        "niebo" => "linear-gradient(172deg,#57b8f2 0%,#a9ddff 46%,#eaf7ff 100%)",
+        "jasny" => "linear-gradient(172deg,#ffffff 0%,#e9f0fb 55%,#d3e0f5 100%)",
+        "szklo" => "linear-gradient(155deg,#0b3d66 0%,#0f6f96 48%,#0f8a7c 100%)",
+        "grafit" => "linear-gradient(172deg,#0b0d11 0%,#12161e 45%,#1a2230 100%)",
         "poranek" => "linear-gradient(172deg,#bfe3fb 0%,#e6f4ff 48%,#ffffff 100%)",
         _ => "linear-gradient(172deg,#22bdb6 0%,#12939e 38%,#0c6e8a 72%,#0a5c7c 100%)",
     };
@@ -166,7 +166,7 @@ internal static class SettingsPage
             {
                 name = t.Name,
                 bar = Hex(t.ChromeSolid),
-                page = Hex(t.TabActive.A == 255 ? t.TabActive : t.PageBack),
+                page = WallGradient(t.Wallpaper, t.Dark),
                 accent = Hex(t.Accent),
             }),
             ["themeAccent"] = Hex(theme.Accent),

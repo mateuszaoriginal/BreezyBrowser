@@ -46,8 +46,8 @@ internal sealed class AppSettings
     /// <summary>Zaokrąglenie rogów: small, medium albo full (pigułki).</summary>
     public string CornerRadius { get; set; } = "full";
 
-    /// <summary>Kształt kart na pasku: rounded (zaokrąglone), soft (lekko zaokrąglone) albo square (prostokątne).</summary>
-    public string TabShape { get; set; } = "rounded";
+    /// <summary>Kształt kart na pasku: semi (półokrągłe, domyślne), pill (okrągłe, jak pigułki) albo square (prostokątne).</summary>
+    public string TabShape { get; set; } = "semi";
 
     /// <summary>Odstęp paska kart od górnej krawędzi okna w pikselach (0–14).</summary>
     public int TabTopGap { get; set; } = 8;
@@ -144,11 +144,43 @@ internal sealed class AppSettings
 
     private static string FilePath => Path.Combine(Profiles.Dir, "settings.json");
 
+    private DateTime _stamp; // czas zapisu pliku, który mamy w pamięci
+
+    private static DateTime FileStamp()
+    {
+        try { return File.GetLastWriteTimeUtc(FilePath); }
+        catch { return default; }
+    }
+
     public static AppSettings Load()
     {
+        var stamp = FileStamp();
         var settings = Json.Read<AppSettings>(FilePath);
         settings.Normalize();
+        settings._stamp = stamp;
         return settings;
+    }
+
+    /// <summary>
+    /// Inne okno (np. prywatne) mogło zapisać ustawienia – wtedy wczytujemy je ponownie, żeby nie nadpisać ich
+    /// starymi. Zwraca true, gdy coś zostało wczytane.
+    /// </summary>
+    public bool ReloadIfChanged()
+    {
+        var stamp = FileStamp();
+        if (stamp == _stamp) return false;
+        CopyFrom(Load());
+        _stamp = stamp;
+        return true;
+    }
+
+    private void CopyFrom(AppSettings source)
+    {
+        foreach (var p in typeof(AppSettings).GetProperties())
+        {
+            if (p.CanRead && p.CanWrite && p.GetIndexParameters().Length == 0)
+                p.SetValue(this, p.GetValue(source));
+        }
     }
 
     /// <summary>Ręcznie zmieniony lub uszkodzony plik nie może psuć programu – złe wartości wracają do domyślnych.</summary>
@@ -168,7 +200,8 @@ internal sealed class AppSettings
 
         if (!WallpaperIds.Contains(Wallpaper)) Wallpaper = "auto";
         if (CornerRadius != "small" && CornerRadius != "medium" && CornerRadius != "full") CornerRadius = "full";
-        if (TabShape != "rounded" && TabShape != "soft" && TabShape != "square") TabShape = "rounded";
+        // dawne wartości („rounded”, „soft”) z wersji do 1.1.4 stają się półokrągłymi
+        if (TabShape != "semi" && TabShape != "pill" && TabShape != "square") TabShape = "semi";
         TabTopGap = Math.Clamp(TabTopGap, 0, 14);
         if (StartupMode != "start" && StartupMode != "continue" && StartupMode != "page") StartupMode = "start";
         if (ProfileButtonSide != "left" && ProfileButtonSide != "right") ProfileButtonSide = "right";
@@ -177,17 +210,16 @@ internal sealed class AppSettings
         if (string.IsNullOrWhiteSpace(HomePage)) HomePage = StartPageToken;
     }
 
-    public void Save() => Json.Write(FilePath, this);
+    public void Save()
+    {
+        Json.Write(FilePath, this);
+        _stamp = FileStamp();
+    }
 
     /// <summary>„Przywróć domyślne”: wszystkie ustawienia wracają do wartości początkowych (zakładki, historia i hasła zostają).</summary>
     public void ResetToDefaults()
     {
-        var defaults = new AppSettings();
-        foreach (var p in typeof(AppSettings).GetProperties())
-        {
-            if (p.CanRead && p.CanWrite && p.GetIndexParameters().Length == 0)
-                p.SetValue(this, p.GetValue(defaults));
-        }
+        CopyFrom(new AppSettings());
         BreezyThemeApplied = true;
         WallpaperAutoApplied = true;
     }

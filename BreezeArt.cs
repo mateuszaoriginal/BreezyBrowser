@@ -44,13 +44,13 @@ internal static class BreezeArt
 
         var light = theme.Dark ? Color.FromArgb(205, 250, 244) : Color.White;
         var tint = theme.Accent;
-        // na jasnym tle biel musi być mocniejsza, żeby ją było widać
-        var k = theme.Dark ? 1f : 2.4f;
+        // paski mają być spokojne: światło jest tylko lekkim muśnięciem (na jasnym tle biel musi być trochę mocniejsza)
+        var k = theme.Dark ? 0.6f : 1.6f;
         int A(float a) => (int)Math.Min(255f, a * k);
 
         // plamy światła
         Glow(g, new RectangleF(-140f * scale, -110f * scale, 620f * scale, 230f * scale), Color.FromArgb(A(48), light));
-        Glow(g, new RectangleF(width * 0.42f, -90f * scale, 700f * scale, 200f * scale), Color.FromArgb(theme.Dark ? 34 : 30, tint));
+        Glow(g, new RectangleF(width * 0.42f, -90f * scale, 700f * scale, 200f * scale), Color.FromArgb(theme.Dark ? 20 : 18, tint));
         Glow(g, new RectangleF(width - 460f * scale, 20f * scale, 640f * scale, 220f * scale), Color.FromArgb(A(30), light));
 
         // promienie: wychodzą zza lewego górnego rogu i z prawej strony

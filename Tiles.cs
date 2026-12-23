@@ -36,8 +36,23 @@ internal sealed class TileStore
         new() { Title = "Netflix", Url = "https://www.netflix.com" },
     };
 
+    private DateTime _stamp;
+
+    /// <summary>Wczytuje kafelki zapisane przez inne okno.</summary>
+    public void ReloadIfChanged()
+    {
+        var stamp = Json.Stamp(_path);
+        if (stamp == _stamp) return;
+        _stamp = stamp;
+        var fresh = Json.Read<List<Tile>>(_path);
+        Items.Clear();
+        Items.AddRange(fresh);
+        Changed?.Invoke();
+    }
+
     public TileStore()
     {
+        _stamp = Json.Stamp(_path);
         if (File.Exists(_path))
         {
             Items = Json.Read<List<Tile>>(_path);

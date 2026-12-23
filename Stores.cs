@@ -25,9 +25,24 @@ internal sealed class BookmarkStore
 
     public event Action? Changed;
 
+    private DateTime _stamp;
+
     public BookmarkStore()
     {
+        _stamp = Json.Stamp(_path);
         Items = Json.Read<List<Bookmark>>(_path);
+    }
+
+    /// <summary>Wczytuje zakładki zapisane przez inne okno (zwykłe i prywatne korzystają z tego samego pliku).</summary>
+    public void ReloadIfChanged()
+    {
+        var stamp = Json.Stamp(_path);
+        if (stamp == _stamp) return;
+        _stamp = stamp;
+        var fresh = Json.Read<List<Bookmark>>(_path);
+        Items.Clear();
+        Items.AddRange(fresh);
+        Changed?.Invoke();
     }
 
     private static string Norm(string url) => url.Trim().TrimEnd('/').ToLowerInvariant();
@@ -95,6 +110,7 @@ internal sealed class BookmarkStore
     private void Save()
     {
         Json.Write(_path, Items);
+        _stamp = Json.Stamp(_path);
         Changed?.Invoke();
     }
 }
@@ -110,9 +126,25 @@ internal sealed class HistoryStore
 
     public event Action? Changed;
 
+    private DateTime _stamp;
+
     public HistoryStore()
     {
+        _stamp = Json.Stamp(_path);
         Items = Json.Read<List<HistoryEntry>>(_path);
+    }
+
+    /// <summary>Gdy inne okno zmieniło historię (np. ją wyczyściło), bierzemy stan z dysku.</summary>
+    public void ReloadIfChanged()
+    {
+        var stamp = Json.Stamp(_path);
+        if (stamp == _stamp) return;
+        _stamp = stamp;
+        var fresh = Json.Read<List<HistoryEntry>>(_path);
+        Items.Clear();
+        Items.AddRange(fresh);
+        _dirty = false;
+        Changed?.Invoke();
     }
 
     public void Visit(string url, string? title)
@@ -170,5 +202,6 @@ internal sealed class HistoryStore
         if (!_dirty) return;
         _dirty = false;
         Json.Write(_path, Items);
+        _stamp = Json.Stamp(_path);
     }
 }

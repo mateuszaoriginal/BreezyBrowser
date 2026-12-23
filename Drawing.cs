@@ -5,7 +5,8 @@ namespace WindBrowser;
 internal enum IconKind
 {
     None, Back, Forward, Reload, Stop, Home, Star, Shield, Download, Menu, Plus, Lock, Search, Close, Bookmark, Warning,
-    Minimize, Maximize, Restore, History, Gear, Print, Globe, Code, Fullscreen, Info, Check, Copy, Folder, Theme
+    Minimize, Maximize, Restore, History, Gear, Print, Globe, Code, Fullscreen, Info, Check, Copy, Folder, Theme,
+    Private, Zoom
 }
 /// <summary>
 /// Czcionka interfejsu: Manrope (SIL OFL 1.1, patrz LICENSE-Manrope.txt), wkompilowana w program.
@@ -419,6 +420,24 @@ internal static class Icons
                     P(-7.5f, -4.5f), P(-7.5f, 6f), P(7.5f, 6f), P(7.5f, -2.5f), P(0.5f, -2.5f), P(-1.5f, -4.5f), P(-7.5f, -4.5f),
                 });
                 break;
+            case IconKind.Private:
+                // kapelusz i okulary – znak okna prywatnego
+                g.DrawLine(pen, P(-8f, -1f), P(8f, -1f));
+                g.DrawLines(pen, new[] { P(-5f, -1.2f), P(-3.4f, -7f), P(0f, -5.8f), P(3.4f, -7f), P(5f, -1.2f) });
+                g.DrawEllipse(pen, cx - 6.6f * u, cy + 2f * u, 5f * u, 5f * u);
+                g.DrawEllipse(pen, cx + 1.6f * u, cy + 2f * u, 5f * u, 5f * u);
+                g.DrawLine(pen, P(-1.6f, 3.8f), P(1.6f, 3.8f));
+                break;
+            case IconKind.Zoom:
+            {
+                var r = 5.4f * u;
+                var c = P(-1.5f, -1.5f);
+                g.DrawEllipse(pen, c.X - r, c.Y - r, 2 * r, 2 * r);
+                g.DrawLine(pen, P(2.5f, 2.5f), P(7f, 7f));
+                g.DrawLine(pen, P(-4f, -1.5f), P(1f, -1.5f));
+                g.DrawLine(pen, P(-1.5f, -4f), P(-1.5f, 1f));
+                break;
+            }
             case IconKind.Theme:
                 g.DrawEllipse(pen, cx - 7f * u, cy - 7f * u, 14f * u, 14f * u);
                 g.FillPie(brush, cx - 7f * u, cy - 7f * u, 14f * u, 14f * u, 90, 180);
@@ -501,7 +520,7 @@ internal static class Dwm
         if (Win11)
         {
             Set(h, WindowCornerPreference, 2);              // 2 = zaokrąglone rogi okna
-            Set(h, BorderColor, ColorRef(theme.Separator)); // cienka ramka okna w kolorze motywu
+            Set(h, BorderColor, ColorRef(theme.Frame));     // cienka ramka 1 px na wszystkich czterech krawędziach
         }
         if (theme.Glass && BackdropSupported)
         {

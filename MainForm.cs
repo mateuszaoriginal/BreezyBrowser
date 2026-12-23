@@ -25,6 +25,8 @@ internal sealed class BrowserTab
     public bool IsPopup { get; set; }
     public bool Closed { get; set; }
     public bool Ready { get; set; }
+    /// <summary>Zwykła strona już się rysuje: pod nią ma być biel (jak w każdej przeglądarce), nie kolor motywu.</summary>
+    public bool WebPainted { get; set; }
     /// <summary>Strony własne (start, ustawienia) są pokazywane dopiero po załadowaniu, żeby nie błysnęło białe tło.</summary>
     public bool Revealed { get; set; } = true;
     /// <summary>Adres, do którego zmierza główna ramka (do odróżnienia reklam w ramkach od samej strony).</summary>
@@ -36,20 +38,31 @@ internal sealed class BrowserTab
 
 internal sealed class MainForm : Form
 {
+    // Osobny, losowy klucz tylko dla skrótu otwierającego nowe okno: strona internetowa go nie zna,
+    // więc nie może sama uruchamiać kolejnych okien wiadomością „udającą” skrót.
+    private static readonly string KeyToken = Guid.NewGuid().ToString("N");
+
     // Skróty działają także wtedy, gdy fokus jest wewnątrz strony.
-    private const string KeyScript = @"(function(){
+    private static readonly string KeyScript = @"(function(){
+var wv=window.chrome&&window.chrome.webview;if(!wv)return;
+var send=wv.postMessage.bind(wv);
 window.addEventListener('keydown',function(e){
   try{
+    if(!e.isTrusted)return;
     var k=(e.key||'').toLowerCase(),c=e.ctrlKey||e.metaKey,m=null;
     if(c&&!e.altKey){
       if(k==='tab')m=e.shiftKey?'ctrl+shift+tab':'ctrl+tab';
-      else if(e.shiftKey){if(k==='t')m='ctrl+shift+t';}
-      else if(k.length===1&&'twldhjo'.indexOf(k)>=0)m='ctrl+'+k;
+      else if(e.shiftKey){
+        if(k==='t')m='ctrl+shift+t';
+        else if(k==='b')m='ctrl+shift+b';
+        else if(k==='n'){e.preventDefault();e.stopPropagation();send('priv:__KEY__');return;}
+      }
+      else if(k.length===1&&'twldhjo,'.indexOf(k)>=0)m='ctrl+'+k;
     }else if(k==='f11'&&!c&&!e.altKey)m='f11';
-    if(m){e.preventDefault();e.stopPropagation();window.chrome.webview.postMessage('key:'+m);}
+    if(m){e.preventDefault();e.stopPropagation();send('key:'+m);}
   }catch(x){}
 },true);
-})();";
+})();".Replace("__KEY__", KeyToken);
 
     private readonly AppSettings _settings = AppSettings.Load();
     private readonly BookmarkStore _bookmarks = new();
@@ -87,15 +100,23 @@ window.addEventListener('keydown',function(e){
     private Rectangle _savedBounds;
     private long _savedStyle;
 
-    public MainForm()
+    /// <summary>Okno prywatne: karty InPrivate, bez historii, sesji i zapisywania ikon odwiedzanych stron.</summary>
+    private readonly bool _private;
+    private long _lastPrivateLaunch;
+
+    private static readonly double[] ZoomSteps =
+        { 0.25, 0.33, 0.5, 0.67, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5, 3, 4, 5 };
+
+    public MainForm(bool isPrivate = false)
     {
+        _private = isPrivate;
         Gfx.Roundness = Gfx.RoundnessFor(_settings.CornerRadius);
         AnimClock.UserEnabled = _settings.Animations;
         IconCache.Init();
         _theme = ResolveTheme();
         _downloads = new DownloadManager(() => _settings.EffectiveDownloadFolder);
 
-        Text = AppInfo.Name;
+        Text = _private ? AppInfo.Name + " (okno prywatne)" : AppInfo.Name;
         AutoScaleDimensions = new SizeF(96F, 96F);
         AutoScaleMode = AutoScaleMode.Dpi;
         Font = UiFonts.Create(9.5f);
@@ -115,6 +136,7 @@ window.addEventListener('keydown',function(e){
         _tabStrip.Shape = _settings.TabShape;
         _tabStrip.TopGap = _settings.TabTopGap;
         _tabStrip.Height = 44 + _settings.TabTopGap;
+        _tabStrip.Badge = _private ? "Prywatne" : "";
         MenuStyle.Current = _theme;
         IconCache.Saved += PushTileIcons;
 
@@ -260,7 +282,9 @@ window.addEventListener('keydown',function(e){
             // ale górną część (pasek tytułu) oddajemy paskowi kart.
             var top = Marshal.ReadInt32(m.LParam, 4);
             base.WndProc(ref m);
-            var frame = WindowState == FormWindowState.Maximized ? FrameThickness() : 1;
+            // Windows 11 sam rysuje ramkę (kolor ustawia Dwm.ApplyMain); na Windows 10 rysujemy ją sami (OnPaint),
+            // dlatego u góry nie zostawiamy tam żadnego paska systemowego.
+            var frame = WindowState == FormWindowState.Maximized ? FrameThickness() : Dwm.Win11 ? 1 : 0;
             Marshal.WriteInt32(m.LParam, 4, top + frame);
             m.Result = IntPtr.Zero;
             return;
@@ -288,9 +312,28 @@ window.addEventListener('keydown',function(e){
         base.WndProc(ref m);
     }
 
+    /// <summary>Windows 10: 1 px miejsca na własną ramkę z każdej strony (nie w pełnym ekranie i nie po maksymalizacji).</summary>
+    private void UpdateFrame()
+    {
+        var want = !Dwm.Win11 && !_fullscreen && WindowState == FormWindowState.Normal ? 1 : 0;
+        if (Padding.All == want) return;
+        Padding = new Padding(want);
+        Invalidate();
+    }
+
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        base.OnPaint(e);
+        if (Padding.All <= 0) return;
+        using var pen = new Pen(_theme.Frame, 1f);
+        e.Graphics.DrawRectangle(pen, 0, 0, ClientSize.Width - 1, ClientSize.Height - 1);
+    }
+
     protected override void OnResize(EventArgs e)
     {
         base.OnResize(e);
+        UpdateFrame();
+        if (!Dwm.Win11) Invalidate();
         _tabStrip.Maximized = WindowState == FormWindowState.Maximized;
 
         // zminimalizowane okno: animacje strony startowej stoją
@@ -310,6 +353,7 @@ window.addEventListener('keydown',function(e){
     {
         base.OnActivated(e);
         _isActive = true;
+        ReloadShared();
         if (Current != null) PostAnim(Current, AnimAllowed);
         UpdateWind();
     }
@@ -319,8 +363,30 @@ window.addEventListener('keydown',function(e){
         base.OnDeactivate(e);
         MenuGuard.CloseAll();
         _isActive = false;
+        if (!_private) _history.Flush();     // zanim przejdziesz do innego okna, historia jest już na dysku
         if (Current != null) PostAnim(Current, false);
         UpdateWind();
+    }
+
+    /// <summary>Okno zwykłe i prywatne korzystają z tych samych plików profilu – po powrocie bierzemy świeży stan.</summary>
+    private void ReloadShared()
+    {
+        if (!IsHandleCreated || _tabs.Count == 0) return;
+        try
+        {
+            _bookmarks.ReloadIfChanged();
+            _history.ReloadIfChanged();
+            _tiles.ReloadIfChanged();
+            if (_settings.ReloadIfChanged())
+            {
+                ApplyAllSettings();
+                SyncSettingsTabs();
+            }
+        }
+        catch (Exception ex)
+        {
+            ErrorLog.Write(ex, "wczytywanie zmian z innego okna");
+        }
     }
 
     /// <summary>Delikatne podmuchy wiatru na pasku kart: tylko w Breezy, w aktywnym oknie i gdy animacje są włączone.</summary>
@@ -360,8 +426,10 @@ window.addEventListener('keydown',function(e){
         MainMenuPanel.CloseCurrent();
         _tabStrip.Wind = false;
         _timer.Stop();
+        if (_private) return;               // okno prywatne niczego nie zostawia po sobie
         SaveSession();
         _history.Flush();
+        _settings.ReloadIfChanged();        // nie nadpisujemy zmian zrobionych w innym oknie
         _settings.Save();
     }
 
@@ -372,6 +440,7 @@ window.addEventListener('keydown',function(e){
         Theme.GlassActive = theme.Glass && Dwm.BackdropSupported;
 
         BackColor = theme.Chrome;
+        UpdateFrame();
         _content.BackColor = theme.Behind;
         foreach (var tab in _tabs) SetViewBackground(tab);
         _tabStrip.Theme = theme;
@@ -737,7 +806,16 @@ window.addEventListener('keydown',function(e){
             _envTask ??= CoreWebView2Environment.CreateAsync(null, Profiles.WebViewDir);
             var env = await _envTask;
             if (tab.Closed) return false;
-            await tab.View.EnsureCoreWebView2Async(env);
+            if (_private)
+            {
+                var options = env.CreateCoreWebView2ControllerOptions();
+                options.IsInPrivateModeEnabled = true;
+                await tab.View.EnsureCoreWebView2Async(env, options);
+            }
+            else
+            {
+                await tab.View.EnsureCoreWebView2Async(env);
+            }
         }
         catch (WebView2RuntimeNotFoundException)
         {
@@ -759,7 +837,8 @@ window.addEventListener('keydown',function(e){
         if (tab.Closed || tab.Core == null) return false;
         SetViewBackground(tab);
         ConfigureTab(tab, tab.Core);
-        await (_cookiePolicy ??= ApplyCookiePolicyAsync(tab.Core));   // zanim załaduje się pierwsza strona
+        if (!_private)
+            await (_cookiePolicy ??= ApplyCookiePolicyAsync(tab.Core));   // zanim załaduje się pierwsza strona
         if (tab.Closed || tab.Core == null) return false;
         if (!tab.Revealed) _ = RevealLaterAsync(tab);
 
@@ -836,13 +915,17 @@ window.addEventListener('keydown',function(e){
         }
     }
 
-    /// <summary>Tło widoku strony w kolorze motywu: przed pierwszym rysowaniem nie ma białego błysku.</summary>
+    /// <summary>
+    /// Tło widoku: strony własne i jeszcze niezaładowane dostają kolor motywu (bez białego błysku),
+    /// zwykłe strony internetowe – biel, żeby strona bez własnego tła nie zrobiła się turkusowa.
+    /// </summary>
     private void SetViewBackground(BrowserTab tab)
     {
         try
         {
-            tab.View.BackColor = _theme.Behind;
-            tab.View.DefaultBackgroundColor = _theme.Behind;
+            var back = tab.WebPainted ? Color.White : _theme.Behind;
+            tab.View.BackColor = back;
+            tab.View.DefaultBackgroundColor = back;
         }
         catch
         {
@@ -907,12 +990,24 @@ window.addEventListener('keydown',function(e){
             tab.Kind = tab.PendingKind ?? PageKind.Web;
             tab.PendingKind = null;
             tab.NavTarget = e.Uri ?? "";
+            if (tab.Kind != PageKind.Web && tab.WebPainted)
+            {
+                tab.WebPainted = false;
+                SetViewBackground(tab);
+            }
             tab.Item.UseAppIcon = tab.Kind != PageKind.Web;
             if (tab.Kind != PageKind.Web) SetTabIcon(tab, null);
             tab.Item.Loading = true;
             tab.Blocked = 0;
             _tabStrip.Touch();
             if (tab == _current) UpdateUi();
+        };
+
+        core.ContentLoading += (_, _) =>
+        {
+            if (tab.Kind != PageKind.Web || tab.WebPainted) return;
+            tab.WebPainted = true;
+            SetViewBackground(tab);
         };
 
         core.NavigationCompleted += (_, e) =>
@@ -922,7 +1017,7 @@ window.addEventListener('keydown',function(e){
             _tabStrip.Touch();
             var source = core.Source ?? "";
             tab.Url = source;
-            if (e.IsSuccess && IsWeb(source)) _history.Visit(source, core.DocumentTitle);
+            if (!_private && e.IsSuccess && IsWeb(source)) _history.Visit(source, core.DocumentTitle);
             if (tab == _current) UpdateUi();
         };
 
@@ -944,7 +1039,7 @@ window.addEventListener('keydown',function(e){
         core.DocumentTitleChanged += (_, _) =>
         {
             tab.Title = core.DocumentTitle ?? "";
-            if (tab.Kind == PageKind.Web && IsWeb(tab.Url)) _history.UpdateTitle(tab.Url, tab.Title);
+            if (!_private && tab.Kind == PageKind.Web && IsWeb(tab.Url)) _history.UpdateTitle(tab.Url, tab.Title);
             UpdateTabItem(tab);
             if (tab == _current) UpdateTitle();
         };
@@ -994,7 +1089,11 @@ window.addEventListener('keydown',function(e){
             try { msg = e.TryGetWebMessageAsString(); } catch { return; }
             if (msg == null) return;
 
-            if (msg.StartsWith("key:", StringComparison.Ordinal))
+            if (msg == "priv:" + KeyToken)
+            {
+                BeginInvoke(new Action(OpenPrivateWindow));
+            }
+            else if (msg.StartsWith("key:", StringComparison.Ordinal))
             {
                 HandleShortcut(msg[4..]);
             }
@@ -1074,7 +1173,7 @@ window.addEventListener('keydown',function(e){
                 g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
                 g.DrawImage(raw, 0, 0, 32, 32);
             }
-            if (tab.Kind == PageKind.Web) IconCache.Save(core.Source, bmp);
+            if (!_private && tab.Kind == PageKind.Web) IconCache.Save(core.Source, bmp);
             SetTabIcon(tab, bmp);
         }
         catch (Exception ex)
@@ -1153,7 +1252,7 @@ window.addEventListener('keydown',function(e){
         tab.Kind = PageKind.Start;
         tab.PendingKind = PageKind.Start;
         tab.Title = "";
-        tab.Core.NavigateToString(StartPage.Build(_settings, _tiles, _theme));
+        tab.Core.NavigateToString(StartPage.Build(_settings, _tiles, _theme, _private));
         UpdateTabItem(tab);
         if (tab == _current) UpdateUi();
     }
@@ -1312,7 +1411,8 @@ window.addEventListener('keydown',function(e){
     private void UpdateTitle()
     {
         var title = Current?.Item.Title;
-        Text = string.IsNullOrWhiteSpace(title) ? AppInfo.Name : $"{title} – {AppInfo.Name}";
+        var name = _private ? AppInfo.Name + " (okno prywatne)" : AppInfo.Name;
+        Text = string.IsNullOrWhiteSpace(title) ? name : $"{title} – {name}";
     }
 
     private void OnSecondTick()
@@ -1408,6 +1508,11 @@ window.addEventListener('keydown',function(e){
     /// <summary>Pierwsze karty po uruchomieniu: strona startowa, karty z poprzedniej sesji albo wybrana strona.</summary>
     private void OpenStartupTabs()
     {
+        if (_private)
+        {
+            AddTab(null, false);
+            return;
+        }
         try
         {
             if (_settings.StartupMode == "continue")
@@ -1443,7 +1548,7 @@ window.addEventListener('keydown',function(e){
     {
         try
         {
-            if (_settings.StartupMode != "continue") return;
+            if (_private || _settings.StartupMode != "continue") return;
             var web = _tabs.Where(t => !t.Closed && !t.IsPopup && IsWeb(t.Kind == PageKind.Web && t.Core != null ? t.Url : t.PendingUrl)).ToList();
             var data = new SessionData
             {
@@ -1502,32 +1607,100 @@ window.addEventListener('keydown',function(e){
         MainMenuPanel.CloseCurrent();
 
         var themes = Theme.All.Select(theme => MainMenuPanel.Item(theme.Name, IconKind.None, () => SetTheme(theme),
-            isChecked: theme.Name == _theme.Name, swatch: theme.Flat(theme.ChromeSolid)));
+            isChecked: theme.Name == _theme.Name, swatch: theme.Swatch));
+
+        var page = Current?.Kind == PageKind.Web && IsWeb(Current.Url) ? Current.Url : "";
+        var marked = page.Length > 0 && _bookmarks.Contains(page);
 
         var entries = new List<MainMenuPanel.Entry>
         {
             MainMenuPanel.Item("Nowa karta", IconKind.Plus, () => AddTab(null, false), "Ctrl+T"),
+            MainMenuPanel.Item("Nowe okno prywatne", IconKind.Private, OpenPrivateWindow, "Ctrl+Shift+N"),
             MainMenuPanel.Item("Przywróć zamkniętą kartę", IconKind.Reload, ReopenClosed, "Ctrl+Shift+T"),
             MainMenuPanel.Line(),
-            MainMenuPanel.Item("Dodaj stronę do zakładek", IconKind.Bookmark, ToggleBookmark, "Ctrl+D"),
-            MainMenuPanel.Item("Pasek zakładek", IconKind.Bookmark, ToggleBookmarksBar, isChecked: _settings.ShowBookmarksBar),
             MainMenuPanel.Item("Historia", IconKind.History, ShowHistory, "Ctrl+H"),
-            MainMenuPanel.Item("Pobrane", IconKind.Download, () => ShowDownloads(false), "Ctrl+J"),
+            MainMenuPanel.Item("Pobrane pliki", IconKind.Download, () => ShowDownloads(false), "Ctrl+J"),
+            MainMenuPanel.Item(marked ? "Usuń z zakładek" : "Dodaj do zakładek", IconKind.Star, ToggleBookmark, "Ctrl+D"),
+            MainMenuPanel.Expandable("Zakładki", IconKind.Bookmark, "", BookmarkEntries()),
+            MainMenuPanel.Line(),
+            MainMenuPanel.Zoom("Powiększenie", ZoomText, StepZoom),
             MainMenuPanel.Line(),
             MainMenuPanel.Item("Przetłumacz stronę", IconKind.Globe, TranslatePage),
             MainMenuPanel.Item("Otwórz plik (PDF, HTML)…", IconKind.Folder, OpenFile, "Ctrl+O"),
             MainMenuPanel.Item("Drukuj…", IconKind.Print, () => { _ = Current?.Core?.ExecuteScriptAsync("window.print()"); }),
             MainMenuPanel.Item("Narzędzia deweloperskie", IconKind.Code, () => Current?.Core?.OpenDevToolsWindow(), "F12"),
-            MainMenuPanel.Line(),
             MainMenuPanel.Expandable("Motyw", IconKind.Theme, _theme.Name, themes),
             MainMenuPanel.Item("Pełny ekran", IconKind.Fullscreen, () => SetFullscreen(!_fullscreen), "F11"),
             MainMenuPanel.Line(),
-            MainMenuPanel.Item("Ustawienia", IconKind.Gear, OpenSettings, "Ctrl+,"),
             MainMenuPanel.Item("O programie " + AppInfo.Name, IconKind.Info, ShowAbout),
+            MainMenuPanel.Item("Ustawienia", IconKind.Gear, OpenSettings, "Ctrl+,"),
         };
 
         var menu = new MainMenuPanel(_theme, entries, ShortcutFor);
         menu.ShowBelow(this, _toolbar.Menu.PointToScreen(new Point(_toolbar.Menu.Width, _toolbar.Menu.Height)));
+    }
+
+    /// <summary>Lista w menu „Zakładki”: przełącznik paska i pierwsze zakładki.</summary>
+    private List<MainMenuPanel.Entry> BookmarkEntries()
+    {
+        var list = new List<MainMenuPanel.Entry>
+        {
+            MainMenuPanel.Item("Pokaż pasek zakładek", IconKind.None, ToggleBookmarksBar, "Ctrl+Shift+B",
+                isChecked: _settings.ShowBookmarksBar),
+        };
+        if (_bookmarks.Items.Count > 0) list.Add(MainMenuPanel.Line());
+        foreach (var bm in _bookmarks.Items.Take(12))
+        {
+            var url = bm.Url;
+            var entry = MainMenuPanel.Item(string.IsNullOrWhiteSpace(bm.Title) ? url : bm.Title, IconKind.Globe,
+                () => { if (Current != null) NavigateTab(Current, url); });
+            entry.Picture = IconCache.Get(url);
+            list.Add(entry);
+        }
+        return list;
+    }
+
+    private void OpenPrivateWindow()
+    {
+        // jedno naciśnięcie = jedno okno (skrót może dotrzeć dwiema drogami)
+        var now = Environment.TickCount64;
+        if (now - _lastPrivateLaunch < 1500) return;
+        _lastPrivateLaunch = now;
+        try
+        {
+            if (!_private) _history.Flush();
+            _settings.ReloadIfChanged();
+            Profiles.LaunchPrivate();
+        }
+        catch (Exception ex)
+        {
+            ErrorLog.Report(ex, "nowe okno prywatne");
+            _toast.ShowToast("Nie udało się otworzyć okna prywatnego.");
+        }
+    }
+
+    // ---------- powiększenie strony ----------
+
+    private double CurrentZoom()
+    {
+        try { return Current?.View.ZoomFactor ?? 1.0; }
+        catch { return 1.0; }
+    }
+
+    private string ZoomText() => (int)Math.Round(CurrentZoom() * 100) + "%";
+
+    /// <summary>-1 pomniejsz, 0 wróć do 100%, +1 powiększ – po tych samych stopniach, co w Chrome.</summary>
+    private void StepZoom(int direction)
+    {
+        var tab = Current;
+        if (tab?.Core == null) return;
+        var zoom = CurrentZoom();
+        var next = direction == 0 ? 1.0
+            : direction > 0 ? ZoomSteps.FirstOrDefault(z => z > zoom + 0.005)
+            : ZoomSteps.LastOrDefault(z => z < zoom - 0.005);
+        if (next <= 0) return;   // już na końcu skali
+        try { tab.View.ZoomFactor = next; }
+        catch { /* widok jeszcze się uruchamia */ }
     }
 
     private void ShowProfileMenu()
@@ -1881,7 +2054,7 @@ window.addEventListener('keydown',function(e){
             case "TabShape":
             {
                 var shape = value.GetString();
-                if (shape is "rounded" or "soft" or "square") _settings.TabShape = shape;
+                if (shape is "semi" or "pill" or "square") _settings.TabShape = shape;
                 break;
             }
             case "TabTopGap":
@@ -2075,7 +2248,7 @@ window.addEventListener('keydown',function(e){
     {
         // ten sam skrót może dotrzeć dwiema drogami (strona i okno) – wykonujemy go raz
         var now = Environment.TickCount64;
-        if (combo == _lastCombo && now - _lastComboAt < 180) return true;
+        if (combo == _lastCombo && now - _lastComboAt < 180 && !combo.StartsWith("zoom", StringComparison.Ordinal)) return true;
         _lastCombo = combo;
         _lastComboAt = now;
 
@@ -2092,6 +2265,11 @@ window.addEventListener('keydown',function(e){
             case "ctrl+h": ShowHistory(); return true;
             case "ctrl+j": ShowDownloads(false); return true;
             case "ctrl+o": OpenFile(); return true;
+            case "ctrl+shift+n": OpenPrivateWindow(); return true;
+            case "ctrl+shift+b": ToggleBookmarksBar(); return true;
+            case "zoom+": StepZoom(1); return true;
+            case "zoom-": StepZoom(-1); return true;
+            case "zoom0": StepZoom(0); return true;
             case "ctrl+,": OpenSettings(); return true;
             case "f11": SetFullscreen(!_fullscreen); return true;
             case "f5":
@@ -2116,6 +2294,14 @@ window.addEventListener('keydown',function(e){
         Keys.Control | Keys.H => "ctrl+h",
         Keys.Control | Keys.J => "ctrl+j",
         Keys.Control | Keys.O => "ctrl+o",
+        Keys.Control | Keys.Shift | Keys.N => "ctrl+shift+n",
+        Keys.Control | Keys.Shift | Keys.B => "ctrl+shift+b",
+        Keys.Control | Keys.Oemplus => "zoom+",
+        Keys.Control | Keys.Add => "zoom+",
+        Keys.Control | Keys.OemMinus => "zoom-",
+        Keys.Control | Keys.Subtract => "zoom-",
+        Keys.Control | Keys.D0 => "zoom0",
+        Keys.Control | Keys.NumPad0 => "zoom0",
         Keys.Control | Keys.Oemcomma => "ctrl+,",
         Keys.F11 => "f11",
         Keys.F5 => "f5",
@@ -2136,6 +2322,9 @@ window.addEventListener('keydown',function(e){
     protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
     {
         var combo = ComboFor(keyData);
+        // gdy fokus jest na stronie, Ctrl +/−/0 obsługuje sam silnik – inaczej powiększenie skoczyłoby o dwa stopnie
+        if (combo != null && combo.StartsWith("zoom", StringComparison.Ordinal) && Current?.View.ContainsFocus == true)
+            return base.ProcessCmdKey(ref msg, keyData);
         if (combo != null && HandleShortcut(combo)) return true;
 
         if (keyData == Keys.Escape && _fullscreen)
@@ -2174,6 +2363,7 @@ window.addEventListener('keydown',function(e){
     {
         if (on == _fullscreen || !IsHandleCreated) return;
         _fullscreen = on;
+        if (on) Padding = Padding.Empty;
 
         try
         {
@@ -2213,6 +2403,7 @@ window.addEventListener('keydown',function(e){
             _bookmarkBar.Visible = _settings.ShowBookmarksBar;
         }
 
+        UpdateFrame();
         UpdateBackdrop();
     }
 }

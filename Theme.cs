@@ -35,6 +35,12 @@ internal sealed class Theme
     public Color Behind => PageBase.IsEmpty ? PageBack : PageBase;
     /// <summary>Klucz tapety strony startowej dobranej do motywu (patrz start.html).</summary>
     public string Wallpaper { get; init; } = "breezy";
+    /// <summary>Żywy kolor motywu do kółek wyboru w menu (paski są celowo przygaszone, więc nie nadają się na próbkę).</summary>
+    public Color Swatch { get; private set; }
+    /// <summary>Jak mocno odcień motywu barwi szare szkło pasków (0 = czysta szarość).</summary>
+    private double TintAmount { get; init; }
+    /// <summary>Subtelna, cienka ramka wokół okna: odcina je od pulpitu w każdym motywie.</summary>
+    public Color Frame => Mix(ChromeSolid, Dark ? Color.White : C("#1B2430"), Dark ? 0.22 : 0.24);
     /// <summary>True, gdy przezroczystość Windows 11 jest aktualnie włączona (ustawia MainForm).</summary>
     public static bool GlassActive { get; set; }
     /// <summary>Czarny kolor na „szkle” oznacza dla Windows pełną przezroczystość.</summary>
@@ -82,8 +88,9 @@ internal sealed class Theme
     /// <summary>Kopia motywu z innym kolorem akcentu (wybór koloru w Ustawieniach).</summary>
     public Theme WithAccent(Color accent)
     {
-        var t = (Theme)MemberwiseClone();
-        t.Accent = accent;
+        // własny akcent (np. różowy albo zielony) daje szaro-różowe albo szaro-zielone szkło pasków
+        var t = Build(Name, Dark, accent, Math.Max(TintAmount, Dark ? 0.10 : 0.08), accent,
+            Wallpaper, PageBase, Swatch, Breeze, Glass);
         return t;
     }
 
@@ -121,148 +128,80 @@ internal sealed class Theme
     }
 
     /// <summary>
-    /// Domyślny motyw Breezy: bardzo subtelne, szaroturkusowe „szkło” z promieniami światła i turkusowymi dodatkami.
+    /// Nakłada odcień na neutralną szarość: zmienia tylko barwę, a jasność zostaje, więc tekst jest czytelny
+    /// w każdym motywie, a paski nie konkurują ze stroną (np. z YouTube).
+    /// </summary>
+    private static Color Tinted(string neutral, Color tint, double amount)
+    {
+        var n = C(neutral);
+        var gray = 0.299 * tint.R + 0.587 * tint.G + 0.114 * tint.B;
+        int Channel(int b, int t) => (int)Math.Max(0, Math.Min(255, b + (t - gray) * amount));
+        return Color.FromArgb(255, Channel(n.R, tint.R), Channel(n.G, tint.G), Channel(n.B, tint.B));
+    }
+
+    /// <summary>
+    /// Buduje motyw: paski i menu to przydymione szare szkło z lekkim odcieniem (tint), a wyrazisty kolor
+    /// zostaje na stronie startowej (wallpaper), w akcencie i w próbce motywu.
+    /// </summary>
+    private static Theme Build(string name, bool dark, Color tint, double amount, Color accent,
+        string wallpaper, Color pageBase, Color swatch, bool breeze = false, bool glass = false)
+    {
+        Color T(string darkHex, string lightHex, double k = 1.0) => Tinted(dark ? darkHex : lightHex, tint, amount * k);
+
+        return new Theme
+        {
+            Name = name,
+            Dark = dark,
+            Glass = glass,
+            Sheen = !glass,
+            Breeze = breeze,
+            Wallpaper = wallpaper,
+            Swatch = swatch,
+            TintAmount = amount,
+            Accent = accent,
+            PageBase = pageBase,
+            ChromeSolid = T("#222528", "#DADDE1"),
+            TabHover = glass ? A(36, 255, 255, 255) : T("#2B2F33", "#E5E8EB"),
+            TabActive = glass ? A(62, 255, 255, 255) : T("#303438", "#EDEFF2"),
+            Text = C(dark ? "#EDF0F2" : "#1B222A"),
+            TextDim = C(dark ? "#B0B7BE" : "#505A65"),
+            Pill = T("#26292D", "#FAFBFC", 0.6),
+            PillBorder = T("#545B62", "#B9C0C7"),
+            ButtonHover = dark ? A(40, 255, 255, 255) : A(28, 20, 30, 45),
+            Chip = dark ? A(22, 255, 255, 255) : A(15, 20, 30, 45),
+            ChipHover = dark ? A(48, 255, 255, 255) : A(32, 20, 30, 45),
+            Menu = T("#2A2E32", "#F0F2F4"),
+            MenuHover = T("#3B4146", "#DEE2E6", 1.3),
+            PageBack = T("#222528", "#EEF0F3", 0.7),
+            Separator = T("#484E54", "#C5CAD0"),
+        };
+    }
+
+    /// <summary>
+    /// Domyślny motyw Breezy: szaroturkusowe, przydymione „szkło” na paskach i żywa turkusowo-szmaragdowa strona startowa.
     /// Ma dwie odmiany i sam bierze tę, która pasuje do trybu Windows (jasny albo ciemny).
     /// </summary>
     public static Theme Breezy => SystemDark ? BreezyDark : BreezyLight;
 
-    private static readonly Theme BreezyDark = new()
-    {
-        Name = "Breezy",
-        Dark = true,
-        Sheen = true,
-        Breeze = true,
-        Wallpaper = "breezy",
-        ChromeSolid = C("#2B3E42"),
-        TabHover = C("#3A5156"),
-        TabActive = C("#44595E"),
-        Text = C("#F2F9F8"),
-        TextDim = C("#C3D7D8"),
-        Pill = C("#26373B"),
-        PillBorder = C("#6A888D"),
-        Accent = C("#62E0D6"),
-        ButtonHover = A(44, 255, 255, 255),
-        Chip = A(28, 255, 255, 255),
-        ChipHover = A(58, 255, 255, 255),
-        Menu = C("#32474B"),
-        MenuHover = C("#47615F"),
-        PageBack = C("#2A3D41"),
-        PageBase = C("#2A474D"),
-        Separator = C("#57737A"),
-    };
+    private static readonly Theme BreezyDark = Build("Breezy", true, C("#2DD4BF"), 0.10, C("#62E0D6"),
+        "breezy", C("#0D6A70"), C("#14B8A6"), breeze: true);
 
-    private static readonly Theme BreezyLight = new()
-    {
-        Name = "Breezy",
-        Sheen = true,
-        Breeze = true,
-        Wallpaper = "breezy",
-        ChromeSolid = C("#D2E2E3"),
-        TabHover = C("#E2EEEF"),
-        TabActive = C("#F1F8F8"),
-        Text = C("#102D30"),
-        TextDim = C("#436063"),
-        Pill = C("#FCFEFE"),
-        PillBorder = C("#A9C5C7"),
-        Accent = C("#0E9488"),
-        ButtonHover = A(34, 10, 96, 100),
-        Chip = A(20, 14, 110, 112),
-        ChipHover = A(42, 14, 120, 120),
-        Menu = C("#F0F7F7"),
-        MenuHover = C("#D7EAEA"),
-        PageBack = C("#ECF4F4"),
-        PageBase = C("#DBEAEB"),
-        Separator = C("#ADC5C7"),
-    };
+    private static readonly Theme BreezyLight = Build("Breezy", false, C("#0EA5A0"), 0.085, C("#0D857B"),
+        "breezy", C("#B4ECE3"), C("#2DD4BF"), breeze: true);
 
-    public static readonly Theme Windy = new()
-    {
-        Name = "Wietrzny",
-        Wallpaper = "niebo",
-        PageBase = C("#CFEAFF"),
-        ChromeSolid = C("#CFE6F7"),
-        TabHover = C("#DDEEFA"),
-        TabActive = C("#F6FBFF"),
-        Text = C("#0B2540"),
-        TextDim = C("#4D6A85"),
-        Pill = C("#FFFFFF"),
-        PillBorder = C("#B3D2EA"),
-        Accent = C("#0891D1"),
-        ButtonHover = C("#B9DBF2"),
-        Chip = C("#E2F0FA"),
-        ChipHover = C("#C8E3F6"),
-        Menu = C("#F3F9FE"),
-        MenuHover = C("#D3E8F8"),
-        PageBack = C("#EAF4FC"),
-        Separator = C("#A9C9E2"),
-    };
-    public static readonly Theme Light = new()
-    {
-        Name = "Jasny",
-        Wallpaper = "jasny",
-        PageBase = C("#EEF2F7"),
-        ChromeSolid = C("#E9ECF1"),
-        TabHover = C("#DDE1E8"),
-        TabActive = C("#FFFFFF"),
-        Text = C("#1F2430"),
-        TextDim = C("#667085"),
-        Pill = C("#FFFFFF"),
-        PillBorder = C("#D0D5DD"),
-        Accent = C("#2563EB"),
-        ButtonHover = C("#D6DBE4"),
-        Chip = C("#DDE1E8"),
-        ChipHover = C("#CDD3DD"),
-        Menu = C("#FFFFFF"),
-        MenuHover = C("#E8ECF3"),
-        PageBack = C("#F4F6F9"),
-        Separator = C("#CBD1DB"),
-    };
-    /// <summary>Ciemny motyw: grafitowo-szare paski, turkusowo-niebieski akcent.</summary>
-    public static readonly Theme Night = new()
-    {
-        Name = "Ciemny",
-        Dark = true,
-        Wallpaper = "grafit",
-        PageBase = C("#181B20"),
-        ChromeSolid = C("#1B1C1F"),
-        TabHover = C("#26282C"),
-        TabActive = C("#303236"),
-        Text = C("#E6E7EA"),
-        TextDim = C("#9A9DA5"),
-        Pill = C("#2A2B30"),
-        PillBorder = C("#3C3E45"),
-        Accent = C("#4FC3F7"),
-        ButtonHover = C("#34363B"),
-        Chip = C("#2A2B30"),
-        ChipHover = C("#36383E"),
-        Menu = C("#25262A"),
-        MenuHover = C("#34363C"),
-        PageBack = C("#202124"),
-        Separator = C("#3A3C42"),
-    };
-    public static readonly Theme Glass_ = new()
-    {
-        Name = "Szkło",
-        Dark = true,
-        Wallpaper = "szklo",
-        Glass = true,
-        PageBase = C("#12597A"),
-        ChromeSolid = C("#0F1824"),
-        TabHover = A(40, 255, 255, 255),
-        TabActive = A(72, 255, 255, 255),
-        Text = C("#F2F6FB"),
-        TextDim = C("#BAC6D6"),
-        Pill = C("#131D2A"),
-        PillBorder = C("#4A5B73"),
-        Accent = C("#7DD3FC"),
-        ButtonHover = A(50, 255, 255, 255),
-        Chip = A(34, 255, 255, 255),
-        ChipHover = A(66, 255, 255, 255),
-        Menu = C("#16212E"),
-        MenuHover = C("#2A3A50"),
-        PageBack = C("#0F1824"),
-        Separator = C("#33435A"),
-    };
+    public static readonly Theme Windy = Build("Wietrzny", false, C("#1E9BE0"), 0.065, C("#0879B6"),
+        "niebo", C("#A9DDFF"), C("#4FB4F4"));
+
+    public static readonly Theme Light = Build("Jasny", false, C("#2563EB"), 0.022, C("#2563EB"),
+        "jasny", C("#EEF4FF"), C("#F4F7FD"));
+
+    /// <summary>Ciemny motyw: grafitowo-szare paski, niebieski akcent.</summary>
+    public static readonly Theme Night = Build("Ciemny", true, C("#4F9DF7"), 0.03, C("#4FC3F7"),
+        "grafit", C("#111722"), C("#141A26"));
+
+    public static readonly Theme Glass_ = Build("Szkło", true, C("#38BDF8"), 0.07, C("#7DD3FC"),
+        "szklo", C("#0E739C"), C("#0E8FB0"), glass: true);
+
     /// <summary>Motyw Systemowy: Jasny albo Ciemny, zależnie od Windowsa.</summary>
     public static Theme System_ => (SystemDark ? Night : Light).Renamed("Systemowy");
 
