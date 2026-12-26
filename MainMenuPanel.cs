@@ -3,8 +3,9 @@ using System.Drawing.Drawing2D;
 namespace WindBrowser;
 
 /// <summary>
-/// Główne menu przeglądarki („⋯”): płynnie się rozwija i zwija, jest lekko półprzezroczyste i w kolorach motywu.
-/// Pozycje ze strzałką („Zakładki”, „Motyw”) rozsuwają w tym samym oknie swoją listę, a wiersz „Powiększenie”
+/// Menu przeglądarki („⋯”, lista kart, informacje o stronie): płynnie się rozwija i zwija, jest lekko półprzezroczyste
+/// i w kolorach motywu. Pozycje ze strzałką rozsuwają w tym samym oknie swoją listę (naraz otwarta jest tylko jedna,
+/// dzięki czemu menu nie zasłania całego okna), a wiersz „Powiększenie”
 /// ma przyciski − / 100% / + i nie zamyka menu. Obsługuje mysz, kółko i klawiaturę (strzałki, Enter, Esc).
 /// Wysokość okna zawsze równa się wysokości pozycji – bez pustego miejsca na dole.
 /// Zamyka się po kliknięciu poza nim (także w treść strony), Esc, zmianie karty i przejściu do innego programu.
@@ -16,7 +17,9 @@ internal sealed class MainMenuPanel : Form, IAnimated
         public string Text = "";
         public string Hint = "";
         public IconKind Icon = IconKind.None;
-        public bool Checked, Separator, IsChild;
+        public bool Checked, Separator, IsChild, Heading, Disabled;
+        /// <summary>Kolor ostrzegawczy (usuwanie danych).</summary>
+        public bool Danger;
         public Color? Swatch;
         public Image? Picture;   // ikona strony (zakładki); własność pamięci podręcznej ikon
         public Action? Click;
@@ -25,12 +28,19 @@ internal sealed class MainMenuPanel : Form, IAnimated
         public Func<string>? Value;
         public Action<int>? Step;
         internal RectangleF Bounds, Clip;
-        internal float HoverT, ExpandT;
+        internal float HoverT, ExpandT, Appear = 1f;
         internal bool Expanded;
+
+        /// <summary>Pozycja dostępna tylko pod warunkiem; inaczej jest przygaszona.</summary>
+        public Entry When(bool enabled)
+        {
+            Disabled = !enabled;
+            return this;
+        }
     }
 
-    private const float PanelWidth = 328f, RowHeight = 32f, LineHeight = 9f, Edge = 6f;
-    private const float OpenSeconds = 0.22f, CloseSeconds = 0.16f;
+    private const float PanelWidth = 324f, RowHeight = 36f, HeadingHeight = 58f, LineHeight = 11f, Edge = 7f;
+    private const float OpenSeconds = 0.34f, CloseSeconds = 0.2f;
 
     private static MainMenuPanel? _open;
 
@@ -44,6 +54,7 @@ internal sealed class MainMenuPanel : Form, IAnimated
     private int _part = NoPart;          // wskazany przycisk w wierszu powiększenia
     private const int NoPart = 9;
     private Rectangle _area;
+    private string _key = "main";
 
     private float Sc => DeviceDpi / 96f;
 
@@ -51,6 +62,16 @@ internal sealed class MainMenuPanel : Form, IAnimated
         new() { Text = text, Icon = icon, Click = click, Hint = hint, Checked = isChecked, Swatch = swatch };
 
     public static Entry Line() => new() { Separator = true };
+
+    /// <summary>Nagłówek panelu: ikona, wyraźny tytuł i mniejszy opis pod nim (nie da się go kliknąć).</summary>
+    public static Entry Title(string text, string hint, IconKind icon, Image? picture = null) =>
+        new() { Text = text, Hint = hint, Icon = icon, Picture = picture, Heading = true };
+
+    /// <summary>Sama informacja (nie da się jej kliknąć).</summary>
+    public static Entry Note(string text, IconKind icon, string hint = "") => new() { Text = text, Icon = icon, Hint = hint, Disabled = true };
+
+    /// <summary>Wysokość jednego wiersza (przed skalowaniem ekranu).</summary>
+    private static float RowOf(Entry entry) => entry.Separator ? LineHeight : entry.Heading ? HeadingHeight : RowHeight;
 
     public static Entry Zoom(string text, Func<string> value, Action<int> step) =>
         new() { Text = text, Icon = IconKind.Zoom, Value = value, Step = step };
@@ -93,22 +114,26 @@ internal sealed class MainMenuPanel : Form, IAnimated
         FormClosed += (_, _) =>
         {
             AnimClock.Cancel(this);
-            MenuGuard.NoteClosed("main");
+            MenuGuard.NoteClosed(_key);
             if (_open == this) _open = null;
         };
     }
 
-    /// <summary>Pokazuje menu pod przyciskiem; anchor to prawy dolny róg przycisku na ekranie.</summary>
-    public void ShowBelow(IWin32Window owner, Point anchor)
+    /// <summary>
+    /// Pokazuje menu pod przyciskiem; anchor to jego prawy (a przy alignLeft lewy) dolny róg na ekranie.
+    /// key odróżnia menu od siebie, żeby ponowne kliknięcie tego samego przycisku menu zamykało.
+    /// </summary>
+    public void ShowBelow(IWin32Window owner, Point anchor, string key = "main", bool alignLeft = false)
     {
         _open = this;
+        _key = key;
         _area = Screen.FromPoint(anchor).WorkingArea;
         Location = anchor;
         _ = Handle;          // najpierw uchwyt, żeby mierzyć już we właściwej skali ekranu
         _fullHeight = _area.Height - 16f * Sc;
         Arrange();
         var width = (int)(PanelWidth * Sc);
-        var x = Math.Clamp(anchor.X - width, _area.Left + 4, Math.Max(_area.Left + 4, _area.Right - width - 4));
+        var x = Math.Clamp(alignLeft ? anchor.X : anchor.X - width, _area.Left + 4, Math.Max(_area.Left + 4, _area.Right - width - 4));
         var y = anchor.Y + (int)(4 * Sc);
 
         var animate = AnimClock.Enabled;
@@ -126,9 +151,10 @@ internal sealed class MainMenuPanel : Form, IAnimated
 
     private static float Ease(float t) => 1f - (1f - t) * (1f - t) * (1f - t);
 
+
     private int VisibleHeight() => (int)MathF.Ceiling(Math.Min(_contentHeight, _fullHeight));
 
-    private int CurrentHeight() => Math.Max(8, (int)(VisibleHeight() * (0.3f + 0.7f * Ease(_openT))));
+    private int CurrentHeight() => Math.Max(8, (int)(VisibleHeight() * (0.42f + 0.58f * Ease(_openT))));
 
     /// <summary>Gdy menu nie mieści się pod przyciskiem (np. po rozsunięciu listy), przesuwamy je w górę.</summary>
     private int FitTop(int top, int height)
@@ -143,9 +169,12 @@ internal sealed class MainMenuPanel : Form, IAnimated
         var sc = Sc;
         var width = PanelWidth * sc;
         var y = Edge * sc - _scroll;
+        var order = 0;
         foreach (var entry in _entries)
         {
-            var h = (entry.Separator ? LineHeight : RowHeight) * sc;
+            // pozycje pojawiają się jedna po drugiej, z bardzo małym opóźnieniem
+            entry.Appear = _closing ? 1f : Math.Clamp((_openT - Math.Min(0.4f, order++ * 0.026f)) / 0.55f, 0f, 1f);
+            var h = RowOf(entry) * sc;
             entry.Bounds = new RectangleF(0, y, width, h);
             y += h;
             if (entry.Children == null) continue;
@@ -153,7 +182,7 @@ internal sealed class MainMenuPanel : Form, IAnimated
             var childY = y;
             foreach (var child in entry.Children)
             {
-                var ch = (child.Separator ? LineHeight : RowHeight) * sc;
+                var ch = RowOf(child) * sc;
                 child.Bounds = new RectangleF(0, childY, width, ch);
                 childY += ch;
             }
@@ -189,7 +218,7 @@ internal sealed class MainMenuPanel : Form, IAnimated
         foreach (var entry in _entries)
         {
             if (entry.Children != null)
-                busy |= AnimClock.Move(ref entry.ExpandT, entry.Expanded ? 1f : 0f, dt, 0.004f, 14f);
+                busy |= AnimClock.Move(ref entry.ExpandT, entry.Expanded ? 1f : 0f, dt, 0.004f, 10f);
         }
         foreach (var entry in Selectable(true))
             busy |= AnimClock.Move(ref entry.HoverT, entry == _hover ? 1f : 0f, dt);
@@ -226,7 +255,7 @@ internal sealed class MainMenuPanel : Form, IAnimated
         if (_closing) return;
         _closing = true;
         _after = after;
-        MenuGuard.NoteClosed("main");
+        MenuGuard.NoteClosed(_key);
         if (AnimClock.Enabled) AnimClock.Request(this);
         else FinishClose();
     }
@@ -258,11 +287,11 @@ internal sealed class MainMenuPanel : Form, IAnimated
     {
         foreach (var entry in _entries)
         {
-            if (!entry.Separator) yield return entry;
+            if (!entry.Separator && !entry.Heading && !entry.Disabled) yield return entry;
             if (entry.Children == null || !(entry.Expanded || includeHidden)) continue;
             foreach (var child in entry.Children)
             {
-                if (!child.Separator) yield return child;
+                if (!child.Separator && !child.Heading && !child.Disabled) yield return child;
             }
         }
     }
@@ -271,11 +300,11 @@ internal sealed class MainMenuPanel : Form, IAnimated
     {
         foreach (var entry in _entries)
         {
-            if (!entry.Separator && entry.Bounds.Contains(p)) return entry;
+            if (!entry.Separator && !entry.Heading && !entry.Disabled && entry.Bounds.Contains(p)) return entry;
             if (entry.Children == null || !entry.Expanded || !entry.Clip.Contains(p)) continue;
             foreach (var child in entry.Children)
             {
-                if (!child.Separator && child.Bounds.Contains(p)) return child;
+                if (!child.Separator && !child.Heading && !child.Disabled && child.Bounds.Contains(p)) return child;
             }
         }
         return null;
@@ -327,9 +356,13 @@ internal sealed class MainMenuPanel : Form, IAnimated
         if (entry.Children != null)
         {
             entry.Expanded = !entry.Expanded;
+            foreach (var other in _entries)
+            {
+                if (other != entry) other.Expanded = false;   // rozsunięta jest zawsze najwyżej jedna lista
+            }
             if (!AnimClock.Enabled)
             {
-                entry.ExpandT = entry.Expanded ? 1f : 0f;
+                foreach (var other in _entries) other.ExpandT = other.Expanded ? 1f : 0f;
                 Apply();
             }
             else AnimClock.Request(this);
@@ -439,7 +472,7 @@ internal sealed class MainMenuPanel : Form, IAnimated
         if (_nativeRound) return;
         try
         {
-            using var path = Gfx.Round(new RectangleF(0, 0, Width, Height), 12f * Sc);
+            using var path = Gfx.Round(new RectangleF(0, 0, Width, Height), 14f * Sc);
             Region = new Region(path);
         }
         catch
@@ -461,14 +494,18 @@ internal sealed class MainMenuPanel : Form, IAnimated
             using (var glow = new GraphicsPath())
             {
                 glow.AddEllipse(Width - 230f * sc, -130f * sc, 340f * sc, 260f * sc);
-                var center = Color.FromArgb(_theme.Dark ? 42 : 34, _theme.Accent);
+                var center = Color.FromArgb(_theme.Dark ? 30 : 26, _theme.Accent);
                 using var brush = new PathGradientBrush(glow) { CenterColor = center, SurroundColors = new[] { Color.FromArgb(0, center) } };
                 g.FillPath(brush, glow);
             }
 
             foreach (var entry in _entries)
             {
-                DrawEntry(g, entry, 1f);
+                var appear = Ease(entry.Appear);
+                var slide = g.Save();
+                g.TranslateTransform(0f, (1f - appear) * 8f * sc);
+                DrawEntry(g, entry, appear);
+                g.Restore(slide);
                 if (entry.Children == null || entry.ExpandT <= 0.01f) continue;
                 var state = g.Save();
                 g.SetClip(entry.Clip);
@@ -478,7 +515,7 @@ internal sealed class MainMenuPanel : Form, IAnimated
 
             if (!_nativeRound)
             {
-                using var path = Gfx.Round(new RectangleF(0.5f, 0.5f, Width - 1.5f, Height - 1.5f), 12f * sc);
+                using var path = Gfx.Round(new RectangleF(0.5f, 0.5f, Width - 1.5f, Height - 1.5f), 14f * sc);
                 using var pen = new Pen(_theme.Separator, 1f);
                 g.DrawPath(pen, path);
             }
@@ -494,24 +531,33 @@ internal sealed class MainMenuPanel : Form, IAnimated
         var sc = Sc;
         if (entry.Separator)
         {
-            using var pen = new Pen(_theme.Separator, 1f);
+            using var pen = new Pen(AnimClock.Fade(Color.FromArgb(150, _theme.Separator), alpha), 1f);
             var y = entry.Bounds.Y + entry.Bounds.Height / 2f;
             g.DrawLine(pen, 16f * sc, y, entry.Bounds.Width - 16f * sc, y);
             return;
         }
 
+        if (entry.Heading)
+        {
+            DrawHeading(g, entry, alpha);
+            return;
+        }
+
+        var ink = entry.Danger ? (_theme.Dark ? Color.FromArgb(0xFF, 0x9A, 0x94) : Color.FromArgb(0xB4, 0x2B, 0x2B))
+            : entry.Disabled && entry.Click != null ? Color.FromArgb(130, _theme.TextDim)
+            : entry.Disabled ? _theme.TextDim : _theme.Text;
         var r = RectangleF.Inflate(entry.Bounds, -6f * sc, -1f * sc);
         if (entry.HoverT > 0.02f && entry.Step == null)
         {
             using var path = Gfx.Round(r, Gfx.Rad(10f * sc));
             using var fill = new SolidBrush(AnimClock.Fade(_theme.MenuHover, entry.HoverT));
             g.FillPath(fill, path);
-            using var edge = new Pen(AnimClock.Fade(Color.FromArgb(140, _theme.HoverBorder), entry.HoverT), 1f);
+            using var edge = new Pen(AnimClock.Fade(Color.FromArgb(70, _theme.HoverBorder), entry.HoverT), 1f);
             g.DrawPath(edge, path);
         }
 
         var iconSize = 16f * sc;
-        var icon = new RectangleF(r.X + (entry.IsChild ? 36f : 12f) * sc, r.Y + (r.Height - iconSize) / 2f, iconSize, iconSize);
+        var icon = new RectangleF(r.X + (entry.IsChild ? 30f : 12f) * sc, r.Y + (r.Height - iconSize) / 2f, iconSize, iconSize);
         if (entry.Swatch is { } swatch)
         {
             using (var fill = new SolidBrush(AnimClock.Fade(swatch, alpha))) g.FillEllipse(fill, icon);
@@ -520,16 +566,17 @@ internal sealed class MainMenuPanel : Form, IAnimated
         }
         else if (entry.Checked)
         {
-            Icons.Draw(g, IconKind.Check, icon, _theme.Accent);
+            Icons.Draw(g, IconKind.Check, icon, AnimClock.Fade(_theme.Accent, alpha));
         }
         else if (entry.Picture != null)
         {
             g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+            SiteIcon.Plate(g, icon, entry.Picture, _theme.Dark);
             g.DrawImage(entry.Picture, icon);
         }
         else if (entry.Icon != IconKind.None)
         {
-            Icons.Draw(g, entry.Icon, icon, _theme.TextDim);
+            Icons.Draw(g, entry.Icon, icon, AnimClock.Fade(entry.Danger ? ink : _theme.TextDim, alpha));
         }
 
         var right = r.Right - 12f * sc;
@@ -551,7 +598,7 @@ internal sealed class MainMenuPanel : Form, IAnimated
 
         var textLeft = icon.Right + 12f * sc;
         var hintWidth = entry.Hint.Length > 0 ? g.MeasureString(entry.Hint, UiFonts.Small).Width + 6f * sc : 0f;
-        using (var tb = new SolidBrush(AnimClock.Fade(_theme.Text, alpha)))
+        using (var tb = new SolidBrush(AnimClock.Fade(ink, alpha)))
             g.DrawString(entry.Text, UiFonts.For(entry.Text, UiFonts.Ui), tb,
                 new RectangleF(textLeft, r.Y, Math.Max(10f, right - hintWidth - textLeft), r.Height), Gfx.LeftFmt);
         if (hintWidth > 0f)
@@ -559,6 +606,29 @@ internal sealed class MainMenuPanel : Form, IAnimated
             using var hb = new SolidBrush(AnimClock.Fade(_theme.TextDim, alpha));
             g.DrawString(entry.Hint, UiFonts.Small, hb, new RectangleF(right - hintWidth, r.Y, hintWidth, r.Height), Gfx.RightFmt);
         }
+    }
+
+    private void DrawHeading(Graphics g, Entry entry, float alpha)
+    {
+        var sc = Sc;
+        var b = entry.Bounds;
+        var circle = new RectangleF(b.X + 14f * sc, b.Y + (b.Height - 36f * sc) / 2f, 36f * sc, 36f * sc);
+        using (var fill = new SolidBrush(AnimClock.Fade(_theme.Chip, alpha))) g.FillEllipse(fill, circle);
+        var icon = RectangleF.Inflate(circle, -9f * sc, -9f * sc);
+        if (entry.Picture != null)
+        {
+            g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+            g.DrawImage(entry.Picture, icon);
+        }
+        else Icons.Draw(g, entry.Icon, icon, AnimClock.Fade(_theme.Accent, alpha));
+
+        var left = circle.Right + 12f * sc;
+        var width = b.Width - left - 14f * sc;
+        using var strong = new SolidBrush(AnimClock.Fade(_theme.Text, alpha));
+        g.DrawString(entry.Text, UiFonts.For(entry.Text, UiFonts.UiBold), strong,
+            new RectangleF(left, b.Y + 9f * sc, width, 21f * sc), Gfx.LeftFmt);
+        using var dim = new SolidBrush(AnimClock.Fade(_theme.TextDim, alpha));
+        g.DrawString(entry.Hint, UiFonts.Small, dim, new RectangleF(left, b.Y + 29f * sc, width, 20f * sc), Gfx.LeftFmt);
     }
 
     private void DrawZoom(Graphics g, Entry entry)

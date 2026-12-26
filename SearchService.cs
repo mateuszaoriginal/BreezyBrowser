@@ -21,9 +21,18 @@ internal static class SearchService
         var text = (raw ?? "").Trim();
         if (text.Length == 0) return text;
         if (SchemeRx.IsMatch(text)) return text;
-        if (LooksLikeAddress(text)) return "https://" + text;
+        if (LooksLikeAddress(text))
+        {
+            // własny komputer i urządzenia w sieci domowej (np. router) prawie nigdy nie mają https
+            var host = PortRx.Replace(text.Split('/', '?', '#')[0], "");
+            var local = Ipv4Rx.IsMatch(host) || host.Equals("localhost", StringComparison.OrdinalIgnoreCase);
+            return (local ? "http://" : "https://") + text;
+        }
         return settings.BuildSearchUrl(text);
     }
+
+    /// <summary>Czy wpisany tekst otworzy stronę (true), czy zostanie wyszukany (false).</summary>
+    public static bool IsAddress(string text) => SchemeRx.IsMatch(text.Trim()) || LooksLikeAddress(text.Trim());
 
     /// <summary>Adres bez odstępów, np. wp.pl, github.com/abc, localhost:3000, 192.168.0.1.</summary>
     public static bool LooksLikeAddress(string text)

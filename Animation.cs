@@ -11,7 +11,7 @@ internal interface IAnimated
 
 /// <summary>
 /// Jeden wspólny zegar animacji interfejsu (karty, przyciski, menu).
-/// Timer działa tylko wtedy, gdy coś się animuje (ok. 180–350 ms), a potem jest zatrzymany,
+/// Timer działa tylko wtedy, gdy coś się animuje (ok. 250–450 ms), a potem jest zatrzymany,
 /// więc w bezruchu program nie zużywa procesora.
 /// </summary>
 internal static class AnimClock
@@ -32,19 +32,41 @@ internal static class AnimClock
         Timer.Tick += (_, _) => Tick();
     }
 
-    /// <summary>Przełącznik „Animacje” z Ustawień (wyłączony = wszystko zmienia się od razu).</summary>
-    public static bool UserEnabled { get; set; } = true;
+    [DllImport("user32.dll", EntryPoint = "SystemParametersInfoW")]
+    private static extern bool SystemParametersInfo(uint action, uint param, ref int value, uint flags);
 
-    /// <summary>False, gdy animacje wyłączono w Ustawieniach albo Windows ma wyłączone efekty animacji – wtedy zmiany są natychmiastowe.</summary>
-    public static bool Enabled
+    private const uint SpiGetClientAreaAnimation = 0x1042;
+
+    /// <summary>Ruch z Ustawień: auto (jak w Windows), full (zawsze) albo reduced (ograniczony).</summary>
+    public static string Mode { get; set; } = "auto";
+
+    /// <summary>
+    /// True, gdy w Windows wyłączono „Efekty animacji” (Ustawienia → Ułatwienia dostępu → Efekty wizualne).
+    /// Odczytywane przy starcie i po zmianie ustawień systemu, a nie przy każdej klatce.
+    /// </summary>
+    public static bool SystemReduced { get; private set; } = ReadSystemReduced();
+
+    private static bool ReadSystemReduced()
     {
-        get
+        try
         {
-            if (!UserEnabled) return false;
-            try { return SystemInformation.UIEffectsEnabled; }
-            catch { return true; }
+            var on = 1;
+            return SystemParametersInfo(SpiGetClientAreaAnimation, 0, ref on, 0) && on == 0;
         }
+        catch { return false; }
     }
+
+    /// <summary>Ponownie czyta ustawienie Windows; true, gdy się zmieniło.</summary>
+    public static bool RefreshSystem()
+    {
+        var reduced = ReadSystemReduced();
+        if (reduced == SystemReduced) return false;
+        SystemReduced = reduced;
+        return true;
+    }
+
+    /// <summary>False = ograniczony ruch: wszystkie zmiany są natychmiastowe.</summary>
+    public static bool Enabled => Mode == "full" || (Mode != "reduced" && !SystemReduced);
 
     public static void Request(IAnimated item)
     {
@@ -101,10 +123,10 @@ internal static class AnimClock
     }
 
     /// <summary>
-    /// Przesuwa wartość w stronę celu (wygładzanie wykładnicze: ok. 95% drogi po ~180 ms).
+    /// Przesuwa wartość w stronę celu (wygładzanie wykładnicze: ok. 95% drogi po ~260 ms).
     /// Zwraca true, jeśli wartość jeszcze nie doszła do celu.
     /// </summary>
-    public static bool Move(ref float value, float target, float dt, float eps = 0.004f, float speed = 17f)
+    public static bool Move(ref float value, float target, float dt, float eps = 0.004f, float speed = 11.5f)
     {
         if (!Enabled)
         {
@@ -122,11 +144,11 @@ internal static class AnimClock
     }
 
     /// <summary>
-    /// Sprężyna bez odbicia (tłumienie krytyczne): ruch łagodnie się rozpędza i miękko wyhamowuje, ok. 300 ms.
+    /// Sprężyna bez odbicia (tłumienie krytyczne): ruch łagodnie się rozpędza i miękko wyhamowuje, ok. 420 ms.
     /// Używana do kart. velocity to bieżąca prędkość (trzymana obok wartości).
     /// Zwraca true, dopóki ruch trwa.
     /// </summary>
-    public static bool Spring(ref float value, ref float velocity, float target, float dt, float omega = 18f)
+    public static bool Spring(ref float value, ref float velocity, float target, float dt, float omega = 13f)
     {
         var d = value - target;
         if (!Enabled || (MathF.Abs(d) < 0.4f && MathF.Abs(velocity) < 6f))
@@ -142,6 +164,20 @@ internal static class AnimClock
         return true;
     }
 
+    /// <summary>Łagodny początek i koniec (0–1 → 0–1), do ruchów o stałym czasie.</summary>
+    public static float EaseInOut(float t)
+    {
+        t = Math.Clamp(t, 0f, 1f);
+        return t < 0.5f ? 4f * t * t * t : 1f - MathF.Pow(-2f * t + 2f, 3f) / 2f;
+    }
+
+    /// <summary>Szybszy początek i długie, miękkie wyhamowanie.</summary>
+    public static float EaseOut(float t)
+    {
+        t = 1f - Math.Clamp(t, 0f, 1f);
+        return 1f - t * t * t;
+    }
+
     /// <summary>Kolor z przezroczystością pomnożoną przez factor (0–1).</summary>
     public static Color Fade(Color c, float factor)
     {
@@ -150,11 +186,11 @@ internal static class AnimClock
     }
 }
 
-/// <summary>Płynne pojawienie się menu (ok. 180 ms). Zawsze kończy w docelowej, lekko przezroczystej postaci.</summary>
+/// <summary>Płynne pojawienie się menu (ok. 220 ms). Zawsze kończy w docelowej, lekko przezroczystej postaci.</summary>
 internal sealed class MenuFader : IAnimated
 {
     /// <summary>Docelowa widoczność menu: odrobinę przezroczyste, ale tekst zostaje czytelny.</summary>
-    public const double Translucency = 0.94;
+    public const double Translucency = 0.965;
 
     private readonly ToolStripDropDown _menu;
     private float _t;
@@ -201,7 +237,7 @@ internal sealed class MenuFader : IAnimated
             Finish();
             return false;
         }
-        _t += dt / 0.18f;
+        _t += dt / 0.22f;
         if (_t >= 1f)
         {
             Finish();

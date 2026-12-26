@@ -6,13 +6,14 @@ namespace WindBrowser;
 /// Mały komunikat na dole okna (zamiast okien z wyjątkami): przyjazny tekst, opcjonalny przycisk akcji,
 /// znika sam po kilku sekundach.
 /// </summary>
-internal sealed class ToastControl : ChromeControl
+internal sealed class ToastControl : ChromeControl, IAnimated
 {
     private readonly System.Windows.Forms.Timer _hide = new() { Interval = 9000 };
     private string _text = "", _action = "";
     private Action? _onAction;
     private RectangleF _actionRect, _closeRect;
-    private bool _hoverAction, _hoverClose;
+    private bool _hoverAction, _hoverClose, _leaving;
+    private float _t = 1f; // 0 = schowany pod dolną krawędzią, 1 = na miejscu
 
     public ToastControl()
     {
@@ -43,6 +44,14 @@ internal sealed class ToastControl : ChromeControl
         {
             // prostokątny też może być
         }
+        _leaving = false;
+        if (!AnimClock.Enabled) _t = 1f;
+        else
+        {
+            if (!Visible) _t = 0f;
+            AnimClock.Request(this);
+        }
+        Position();
         Visible = true;
         BringToFront();
         _hide.Stop();
@@ -54,18 +63,41 @@ internal sealed class ToastControl : ChromeControl
     {
         if (Parent == null) return;
         Left = (Parent.ClientSize.Width - Width) / 2;
-        Top = Parent.ClientSize.Height - Height - (int)(28 * Sc);
+        var rest = Parent.ClientSize.Height - Height - (int)(28 * Sc);
+        Top = rest + (int)((1f - AnimClock.EaseOut(_t)) * (Height + 30 * Sc));
+    }
+
+    /// <summary>Komunikat wjeżdża od dołu i tak samo znika.</summary>
+    public bool Step(float dt)
+    {
+        if (IsDisposed || !Visible) return false;
+        _t = Math.Clamp(_t + (_leaving ? -dt / 0.24f : dt / 0.36f), 0f, 1f);
+        Position();
+        if (!_leaving) return _t < 1f;
+        if (_t > 0f) return true;
+        Visible = false;
+        return false;
     }
 
     public void HideToast()
     {
         _hide.Stop();
-        Visible = false;
+        if (!Visible) return;
+        if (AnimClock.Enabled)
+        {
+            _leaving = true;
+            AnimClock.Request(this);
+        }
+        else Visible = false;
     }
 
     protected override void Dispose(bool disposing)
     {
-        if (disposing) _hide.Dispose();
+        if (disposing)
+        {
+            AnimClock.Cancel(this);
+            _hide.Dispose();
+        }
         base.Dispose(disposing);
     }
 

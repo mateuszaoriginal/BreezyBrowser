@@ -158,6 +158,13 @@ internal static class Json
 
 internal static class Fmt
 {
+    /// <summary>Polska odmiana: 1 karta, 3 karty, 5 kart, 22 karty.</summary>
+    public static string Count(int n, string one, string few, string many)
+    {
+        var word = n == 1 ? one : n % 10 is >= 2 and <= 4 && n % 100 is < 12 or > 14 ? few : many;
+        return n + " " + word;
+    }
+
     public static string Bytes(long bytes)
     {
         if (bytes < 0) bytes = 0;

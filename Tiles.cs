@@ -79,6 +79,19 @@ internal sealed class TileStore
         return true;
     }
 
+    /// <summary>Sprawdza adres kafelka przed zapisem. Pusty tekst = w porządku, inaczej zrozumiały powód.</summary>
+    public string Check(string url, string oldUrl)
+    {
+        url = url.Trim();
+        if (url.Length == 0) return "Wpisz adres strony, np. wikipedia.org.";
+        if (!url.Contains("://")) url = "https://" + url;
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var u) || (u.Scheme != "http" && u.Scheme != "https") ||
+            !SearchService.LooksLikeAddress(u.IsDefaultPort ? u.Host : u.Host + ":" + u.Port))
+            return "To nie wygląda na adres strony. Spróbuj np. wikipedia.org.";
+        if (Items.Any(t => Norm(t.Url) == Norm(url) && Norm(t.Url) != Norm(oldUrl))) return "Taki kafelek już jest.";
+        return "";
+    }
+
     public bool Update(string oldUrl, string title, string url)
     {
         var tile = Items.FirstOrDefault(i => Norm(i.Url) == Norm(oldUrl));

@@ -6,7 +6,7 @@ internal enum IconKind
 {
     None, Back, Forward, Reload, Stop, Home, Star, Shield, Download, Menu, Plus, Lock, Search, Close, Bookmark, Warning,
     Minimize, Maximize, Restore, History, Gear, Print, Globe, Code, Fullscreen, Info, Check, Copy, Folder, Theme,
-    Private, Zoom
+    Private, Zoom, Pin, Sound, Muted, ChevronDown, ChevronRight, Cookie, Key, Broom, Sparkle, Wind, Tabs, Edit, WifiOff, Broken
 }
 /// <summary>
 /// Czcionka interfejsu: Manrope (SIL OFL 1.1, patrz LICENSE-Manrope.txt), wkompilowana w program.
@@ -150,6 +150,12 @@ internal static class UiFonts
     public static readonly Font UiBold = Create(9.5f, true);
     public static readonly Font Title = Create(15f, true);
     public static readonly Font Small = Create(8.5f);
+    /// <summary>Adres strony w pasku adresu.</summary>
+    public static readonly Font Address = Create(10.5f);
+    public static readonly Font Heading = Create(11f, true);
+    /// <summary>Duży nagłówek (ekran błędu strony).</summary>
+    public static readonly Font Hero = Create(21f, true);
+    public static readonly Font Body = Create(10.5f);
 }
 
 internal static class Gfx
@@ -188,6 +194,14 @@ internal static class Gfx
         Trimming = StringTrimming.EllipsisCharacter,
         FormatFlags = StringFormatFlags.NoWrap,
     };
+    /// <summary>Jedna linia ucinana bez wielokropka (koniec tekstu miękko zanika, patrz TabStrip.DrawTitle).</summary>
+    public static readonly StringFormat ClipFmt = new(StringFormat.GenericTypographic)
+    {
+        Alignment = StringAlignment.Near,
+        LineAlignment = StringAlignment.Center,
+        Trimming = StringTrimming.None,
+        FormatFlags = StringFormatFlags.NoWrap | StringFormatFlags.MeasureTrailingSpaces,
+    };
     public static readonly StringFormat WrapFmt = new()
     {
         Alignment = StringAlignment.Near,
@@ -220,9 +234,10 @@ internal static class Gfx
     }
     private static readonly Color[] Palette =
     {
-        Color.FromArgb(0x25, 0x63, 0xEB), Color.FromArgb(0x0E, 0x9F, 0x6E), Color.FromArgb(0xE1, 0x4D, 0x4D),
-        Color.FromArgb(0x9B, 0x51, 0xE0), Color.FromArgb(0xE0, 0x8A, 0x00), Color.FromArgb(0x0A, 0x9D, 0xC7),
-        Color.FromArgb(0xD6, 0x3B, 0x8F), Color.FromArgb(0x5B, 0x6B, 0x7F),
+        // stonowane barwy, te same co litery kafelków na nowej karcie
+        Color.FromArgb(0x5E, 0x82, 0x9B), Color.FromArgb(0x4F, 0x8F, 0x81), Color.FromArgb(0x9A, 0x72, 0x5F),
+        Color.FromArgb(0x7D, 0x71, 0x9E), Color.FromArgb(0x6C, 0x8C, 0x5C), Color.FromArgb(0x9C, 0x6C, 0x7B),
+        Color.FromArgb(0x4F, 0x86, 0x9C), Color.FromArgb(0x8A, 0x82, 0x50),
     };
     /// <summary>Stały kolor dla danego tekstu (np. nazwy profilu lub domeny).</summary>
     public static Color ColorFor(string? key)
@@ -438,6 +453,83 @@ internal static class Icons
                 g.DrawLine(pen, P(-1.5f, -4f), P(-1.5f, 1f));
                 break;
             }
+            case IconKind.Pin:
+                g.DrawLines(pen, new[] { P(-4f, -7f), P(4f, -7f) });
+                g.DrawLines(pen, new[] { P(-2.6f, -7f), P(-2.6f, -1.6f), P(-5.4f, 1.8f), P(5.4f, 1.8f), P(2.6f, -1.6f), P(2.6f, -7f) });
+                g.DrawLine(pen, P(0f, 1.8f), P(0f, 7.6f));
+                break;
+            case IconKind.Sound:
+            case IconKind.Muted:
+                g.DrawPolygon(pen, new[] { P(-7f, -2.4f), P(-3.8f, -2.4f), P(0.4f, -6f), P(0.4f, 6f), P(-3.8f, 2.4f), P(-7f, 2.4f) });
+                if (kind == IconKind.Sound)
+                {
+                    g.DrawArc(pen, cx - 2.2f * u, cy - 3.4f * u, 6.8f * u, 6.8f * u, -48, 96);
+                    g.DrawArc(pen, cx - 4.8f * u, cy - 6.4f * u, 12.8f * u, 12.8f * u, -46, 92);
+                }
+                else
+                {
+                    g.DrawLine(pen, P(3.4f, -2.6f), P(8f, 2.6f));
+                    g.DrawLine(pen, P(8f, -2.6f), P(3.4f, 2.6f));
+                }
+                break;
+            case IconKind.ChevronDown:
+                g.DrawLines(pen, new[] { P(-5f, -2.5f), P(0f, 2.5f), P(5f, -2.5f) });
+                break;
+            case IconKind.ChevronRight:
+                g.DrawLines(pen, new[] { P(-2.5f, -5f), P(2.5f, 0f), P(-2.5f, 5f) });
+                break;
+            case IconKind.Cookie:
+            {
+                g.DrawArc(pen, cx - 7.5f * u, cy - 7.5f * u, 15f * u, 15f * u, -20, 290);
+                g.DrawLines(pen, new[] { P(0.1f, -7.5f), P(1.6f, -4.2f), P(4.6f, -3.6f), P(7f, -2.6f) });
+                foreach (var (x, y) in new[] { (-3.4f, -1.6f), (1.4f, 0.8f), (-1.8f, 4f), (4.2f, 3.4f) })
+                {
+                    var c = P(x, y);
+                    g.FillEllipse(brush, c.X - 1.1f * u, c.Y - 1.1f * u, 2.2f * u, 2.2f * u);
+                }
+                break;
+            }
+            case IconKind.Key:
+                g.DrawEllipse(pen, cx - 7.6f * u, cy - 0.6f * u, 7.6f * u, 7.6f * u);
+                g.DrawLine(pen, P(-1.2f, 0.4f), P(7f, -7f));
+                g.DrawLine(pen, P(3.6f, -4f), P(6.2f, -1.4f));
+                break;
+            case IconKind.Broom:
+                g.DrawLine(pen, P(6.8f, -7.4f), P(0.6f, -1f));
+                g.DrawLines(pen, new[] { P(-1.8f, -2.6f), P(2.4f, 1.4f), P(-1.6f, 7.2f), P(-7.4f, 1.8f), P(-1.8f, -2.6f) });
+                g.DrawLine(pen, P(-4.4f, 4.6f), P(-2.4f, 2.4f));
+                break;
+            case IconKind.Sparkle:
+                g.DrawLines(pen, new[] { P(-1f, -7.5f), P(0.8f, -2.2f), P(6f, -0.4f), P(0.8f, 1.4f), P(-1f, 6.7f), P(-2.8f, 1.4f), P(-8f, -0.4f), P(-2.8f, -2.2f), P(-1f, -7.5f) });
+                g.DrawLine(pen, P(6f, 4.4f), P(6f, 7.6f));
+                g.DrawLine(pen, P(4.4f, 6f), P(7.6f, 6f));
+                break;
+            case IconKind.Wind:
+                g.DrawLine(pen, P(-7.5f, -2.4f), P(2f, -2.4f));
+                g.DrawArc(pen, cx - 0.6f * u, cy - 7.4f * u, 5f * u, 5f * u, -170, 260);
+                g.DrawLine(pen, P(-7.5f, 1.2f), P(4.6f, 1.2f));
+                g.DrawArc(pen, cx + 2f * u, cy + 1.2f * u, 5.2f * u, 5.2f * u, -90, 255);
+                g.DrawLine(pen, P(-5f, 4.8f), P(-0.6f, 4.8f));
+                break;
+            case IconKind.Tabs:
+                g.DrawRectangle(pen, cx - 7f * u, cy - 3f * u, 11f * u, 10f * u);
+                g.DrawLines(pen, new[] { P(-3.6f, -6.4f), P(7f, -6.4f), P(7f, 3.6f) });
+                break;
+            case IconKind.Edit:
+                g.DrawPolygon(pen, new[] { P(-7f, 7f), P(-6f, 2.6f), P(3.6f, -7f), P(7f, -3.6f), P(-2.6f, 6f) });
+                break;
+            case IconKind.WifiOff:
+                g.DrawArc(pen, cx - 8f * u, cy - 6f * u, 16f * u, 16f * u, 218, 104);
+                g.DrawArc(pen, cx - 4.4f * u, cy - 1.6f * u, 8.8f * u, 8.8f * u, 222, 96);
+                g.FillEllipse(brush, cx - 1.1f * u, cy + 3.8f * u, 2.2f * u, 2.2f * u);
+                g.DrawLine(pen, P(-6.5f, -7f), P(6.5f, 7f));
+                break;
+            case IconKind.Broken:
+                g.DrawLines(pen, new[] { P(-6f, 7.5f), P(-6f, -7.5f), P(2f, -7.5f), P(6f, -3.5f), P(6f, 7.5f), P(-6f, 7.5f) });
+                g.DrawLine(pen, P(-2.6f, -1.2f), P(-2.4f, -1.2f));
+                g.DrawLine(pen, P(2.4f, -1.2f), P(2.6f, -1.2f));
+                g.DrawArc(pen, cx - 2.6f * u, cy + 1.8f * u, 5.2f * u, 4f * u, 200, 140);
+                break;
             case IconKind.Theme:
                 g.DrawEllipse(pen, cx - 7f * u, cy - 7f * u, 14f * u, 14f * u);
                 g.FillPie(brush, cx - 7f * u, cy - 7f * u, 14f * u, 14f * u, 90, 180);

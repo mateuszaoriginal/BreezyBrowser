@@ -269,8 +269,7 @@ internal sealed class DownloadsForm : BreezyForm
         catch (Exception ex)
         {
             ErrorLog.Write(ex, "otwieranie pobranego pliku");
-            MessageBox.Show(this, "Nie udało się otworzyć pliku: " + ex.Message, AppInfo.Name,
-                MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            ConfirmDialog.Tell(this, Palette, "Pobrane", "Nie udało się otworzyć pliku: " + ex.Message);
         }
     }
 }

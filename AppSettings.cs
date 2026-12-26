@@ -29,7 +29,7 @@ internal sealed class AppSettings
     private static readonly string[] WallpaperIds = { "auto", "breezy", "niebo", "zmierzch", "las", "grafit", "poranek", "photo" };
 
     // ---- Wygląd ----
-    public string Theme { get; set; } = "Breezy";
+    public string Theme { get; set; } = "Systemowy";
 
     /// <summary>
     /// Tapeta strony startowej: auto (zgodna z motywem), breezy, niebo, zmierzch, las, grafit, poranek
@@ -52,7 +52,10 @@ internal sealed class AppSettings
     /// <summary>Odstęp paska kart od górnej krawędzi okna w pikselach (0–14).</summary>
     public int TabTopGap { get; set; } = 8;
 
-    /// <summary>Animacje interfejsu (karty, menu, podświetlenia). Wyłączone = wszystko zmienia się od razu.</summary>
+    /// <summary>Ruch w całym programie: auto (jak w Windows), full (zawsze płynnie) albo reduced (bez animacji).</summary>
+    public string Motion { get; set; } = "auto";
+
+    /// <summary>Dawny przełącznik animacji (do 1.1.5). Wyłączony zamienia się przy wczytaniu na Motion = reduced.</summary>
     public bool Animations { get; set; } = true;
 
     /// <summary>Delikatna animacja wiatru na stronie startowej (wyłączana też, gdy system ogranicza animacje).</summary>
@@ -64,7 +67,17 @@ internal sealed class AppSettings
     /// </summary>
     public bool BreezyThemeApplied { get; set; }
 
+    // ---- Pierwsze uruchomienie ----
+    /// <summary>Ekran powitalny został ukończony albo pominięty, więc nie pokazuje się sam przy starcie.</summary>
+    public bool WelcomeDone { get; set; }
+
     // ---- Start ----
+    /// <summary>Co pokazują kafelki nowej karty: tiles (własne), top (najczęściej odwiedzane) albo bookmarks (zakładki).</summary>
+    public string TilesView { get; set; } = "tiles";
+
+    /// <summary>Strony ukryte na liście „Najczęściej odwiedzane” (same hosty).</summary>
+    public List<string> HiddenTopSites { get; set; } = new();
+
     public bool ShowSearchOnStart { get; set; } = true;
     public string HomePage { get; set; } = StartPageToken;
     public string City { get; set; } = "Warszawa";
@@ -88,6 +101,9 @@ internal sealed class AppSettings
     /// <summary>Własny adres wyszukiwarki; musi zawierać {query}, np. https://example.com/search?q={query}.</summary>
     public string CustomSearchUrl { get; set; } = "";
 
+    /// <summary>Podpowiedzi z wybranej wyszukiwarki podczas pisania (nigdy w oknie prywatnym).</summary>
+    public bool SearchSuggestions { get; set; } = true;
+
     // ---- Karty i pasek ----
     public bool ShowBookmarksBar { get; set; } = true;
 
@@ -97,6 +113,9 @@ internal sealed class AppSettings
     // ---- Ogólne ----
     /// <summary>Pamiętaj logowania i ustawienia stron (ciasteczka) między uruchomieniami.</summary>
     public bool KeepCookies { get; set; } = true;
+
+    /// <summary>Ochrona przed śledzeniem wbudowana w silnik: off, basic, balanced albo strict.</summary>
+    public string Tracking { get; set; } = "balanced";
 
     public bool BlockAds { get; set; } = true;
     public string TranslateTo { get; set; } = "pl";
@@ -122,6 +141,12 @@ internal sealed class AppSettings
     [JsonIgnore]
     public string SearchPlaceholder =>
         SearchEngine == CustomEngineName ? "Szukaj lub wpisz adres" : $"Szukaj w {(Engines.ContainsKey(SearchEngine) ? SearchEngine : "Google")} lub wpisz adres";
+
+    /// <summary>Nazwa wyszukiwarki do pokazania („Google”, a przy własnym adresie jego host).</summary>
+    [JsonIgnore]
+    public string EngineLabel =>
+        SearchEngine != CustomEngineName ? SearchEngine
+        : IsValidCustomUrl(CustomSearchUrl) ? IconCache.HostOf(CustomSearchUrl) : "Google";
 
     [JsonIgnore]
     public string EffectiveDownloadFolder =>
@@ -156,9 +181,17 @@ internal sealed class AppSettings
     {
         var stamp = FileStamp();
         var settings = Json.Read<AppSettings>(FilePath);
+        // plik z wersji do 1.1.5: ta osoba już zna program, więc ekran powitalny nie wyskakuje sam (jest w Ustawieniach)
+        if (!settings.WelcomeDone && IsOlderFile()) settings.WelcomeDone = true;
         settings.Normalize();
         settings._stamp = stamp;
         return settings;
+    }
+
+    private static bool IsOlderFile()
+    {
+        try { return File.Exists(FilePath) && !File.ReadAllText(FilePath).Contains("\"" + nameof(WelcomeDone) + "\""); }
+        catch { return false; }
     }
 
     /// <summary>
@@ -198,6 +231,16 @@ internal sealed class AppSettings
             WallpaperAutoApplied = true;
         }
 
+        if (!Animations)
+        {
+            Motion = "reduced";
+            Animations = true;
+        }
+        if (Motion != "auto" && Motion != "full" && Motion != "reduced") Motion = "auto";
+        if (TilesView != "tiles" && TilesView != "top" && TilesView != "bookmarks") TilesView = "tiles";
+        if (Tracking != "off" && Tracking != "basic" && Tracking != "balanced" && Tracking != "strict") Tracking = "balanced";
+        HiddenTopSites ??= new List<string>();
+
         if (!WallpaperIds.Contains(Wallpaper)) Wallpaper = "auto";
         if (CornerRadius != "small" && CornerRadius != "medium" && CornerRadius != "full") CornerRadius = "full";
         // dawne wartości („rounded”, „soft”) z wersji do 1.1.4 stają się półokrągłymi
@@ -222,5 +265,6 @@ internal sealed class AppSettings
         CopyFrom(new AppSettings());
         BreezyThemeApplied = true;
         WallpaperAutoApplied = true;
+        WelcomeDone = true;
     }
 }

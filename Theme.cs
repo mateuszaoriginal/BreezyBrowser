@@ -27,6 +27,11 @@ internal sealed class Theme
     public bool Sheen { get; init; }
     /// <summary>Motyw Breezy: na paskach rysowane są promienie i smugi światła, a po pasku kart przelatuje wiatr.</summary>
     public bool Breeze { get; init; }
+    /// <summary>Siła promieni światła na paskach (0–1); między 0 a 1 tylko w trakcie płynnej zmiany motywu.</summary>
+    public float BreezeStrength { get; private set; }
+    /// <summary>Akcent, w którym namalowano promienie (w trakcie zmiany motywu zostaje stały, żeby nie malować ich co klatkę).</summary>
+    public Color ArtAccent { get; private set; }
+    public bool ArtDark { get; private set; }
     /// <summary>Wypełnienie pola adresu pod kursorem (odrobina akcentu).</summary>
     public Color PillHover => Mix(Flat(Pill), Accent, Dark ? 0.09 : 0.06);
     /// <summary>Cienka obwódka przy najechaniu i fokusie: akcent rozjaśniony prawie do bieli („turkusowo-biała”).</summary>
@@ -147,6 +152,9 @@ internal sealed class Theme
         string wallpaper, Color pageBase, Color swatch, bool breeze = false, bool glass = false)
     {
         Color T(string darkHex, string lightHex, double k = 1.0) => Tinted(dark ? darkHex : lightHex, tint, amount * k);
+        // Breezy ma paski nieco głębsze i wyraźnie szaroturkusowe, a nie prawie białe albo prawie czarne
+        var mist = C(dark ? "#4C7074" : "#94B4B3");
+        Color M(Color c, double k) => breeze ? Mix(c, mist, dark ? k : k * 0.9) : c;
 
         return new Theme
         {
@@ -155,49 +163,55 @@ internal sealed class Theme
             Glass = glass,
             Sheen = !glass,
             Breeze = breeze,
+            BreezeStrength = breeze ? 1f : 0f,
+            ArtAccent = accent,
+            ArtDark = dark,
             Wallpaper = wallpaper,
             Swatch = swatch,
             TintAmount = amount,
             Accent = accent,
             PageBase = pageBase,
-            ChromeSolid = T("#222528", "#DADDE1"),
-            TabHover = glass ? A(36, 255, 255, 255) : T("#2B2F33", "#E5E8EB"),
-            TabActive = glass ? A(62, 255, 255, 255) : T("#303438", "#EDEFF2"),
+            ChromeSolid = M(T("#222528", "#DADDE1"), 0.24),
+            TabHover = glass ? A(36, 255, 255, 255) : M(T("#2B2F33", "#E5E8EB"), 0.22),
+            TabActive = glass ? A(62, 255, 255, 255) : M(T("#303438", "#EDEFF2"), 0.20),
             Text = C(dark ? "#EDF0F2" : "#1B222A"),
             TextDim = C(dark ? "#B0B7BE" : "#505A65"),
-            Pill = T("#26292D", "#FAFBFC", 0.6),
-            PillBorder = T("#545B62", "#B9C0C7"),
+            Pill = M(T("#26292D", "#FAFBFC", 0.6), 0.09),
+            PillBorder = M(T("#545B62", "#B9C0C7"), 0.25),
             ButtonHover = dark ? A(40, 255, 255, 255) : A(28, 20, 30, 45),
             Chip = dark ? A(22, 255, 255, 255) : A(15, 20, 30, 45),
             ChipHover = dark ? A(48, 255, 255, 255) : A(32, 20, 30, 45),
-            Menu = T("#2A2E32", "#F0F2F4"),
-            MenuHover = T("#3B4146", "#DEE2E6", 1.3),
-            PageBack = T("#222528", "#EEF0F3", 0.7),
-            Separator = T("#484E54", "#C5CAD0"),
+            Menu = M(T("#2A2E32", "#F0F2F4"), 0.12),
+            MenuHover = M(T("#3B4146", "#DEE2E6", 1.3), 0.18),
+            PageBack = M(T("#222528", "#EEF0F3", 0.7), 0.14),
+            Separator = M(T("#484E54", "#C5CAD0"), 0.22),
         };
     }
 
     /// <summary>
-    /// Domyślny motyw Breezy: szaroturkusowe, przydymione „szkło” na paskach i żywa turkusowo-szmaragdowa strona startowa.
+    /// Autorski motyw Breezy: stonowany szary turkus, przydymione „szkło” na paskach i ta sama barwa na stronie startowej.
     /// Ma dwie odmiany i sam bierze tę, która pasuje do trybu Windows (jasny albo ciemny).
     /// </summary>
     public static Theme Breezy => SystemDark ? BreezyDark : BreezyLight;
 
-    private static readonly Theme BreezyDark = Build("Breezy", true, C("#2DD4BF"), 0.10, C("#62E0D6"),
-        "breezy", C("#0D6A70"), C("#14B8A6"), breeze: true);
+    /// <summary>Jasna albo ciemna odmiana Breezy, niezależnie od trybu Windows (akcent dla tapety Breezy).</summary>
+    public static Theme BreezyFor(bool dark) => dark ? BreezyDark : BreezyLight;
 
-    private static readonly Theme BreezyLight = Build("Breezy", false, C("#0EA5A0"), 0.085, C("#0D857B"),
-        "breezy", C("#B4ECE3"), C("#2DD4BF"), breeze: true);
+    private static readonly Theme BreezyDark = Build("Breezy", true, C("#74B0AA"), 0.20, C("#93CFCA"),
+        "breezy", C("#41606A"), C("#7FAFAD"), breeze: true);
+
+    private static readonly Theme BreezyLight = Build("Breezy", false, C("#5E9A92"), 0.15, C("#2C7875"),
+        "breezy", C("#C6D8D7"), C("#8DB9B7"), breeze: true);
 
     public static readonly Theme Windy = Build("Wietrzny", false, C("#1E9BE0"), 0.065, C("#0879B6"),
         "niebo", C("#A9DDFF"), C("#4FB4F4"));
 
-    public static readonly Theme Light = Build("Jasny", false, C("#2563EB"), 0.022, C("#2563EB"),
-        "jasny", C("#EEF4FF"), C("#F4F7FD"));
+    public static readonly Theme Light = Build("Jasny", false, C("#3867B0"), 0.03, C("#3867B0"),
+        "jasny", C("#EEF3FA"), C("#F4F7FD"));
 
     /// <summary>Ciemny motyw: grafitowo-szare paski, niebieski akcent.</summary>
-    public static readonly Theme Night = Build("Ciemny", true, C("#4F9DF7"), 0.03, C("#4FC3F7"),
-        "grafit", C("#111722"), C("#141A26"));
+    public static readonly Theme Night = Build("Ciemny", true, C("#6FA3D0"), 0.035, C("#86BEE0"),
+        "grafit", C("#161A21"), C("#1B212B"));
 
     public static readonly Theme Glass_ = Build("Szkło", true, C("#38BDF8"), 0.07, C("#7DD3FC"),
         "szklo", C("#0E739C"), C("#0E8FB0"), glass: true);
@@ -205,7 +219,60 @@ internal sealed class Theme
     /// <summary>Motyw Systemowy: Jasny albo Ciemny, zależnie od Windowsa.</summary>
     public static Theme System_ => (SystemDark ? Night : Light).Renamed("Systemowy");
 
-    public static Theme[] All => new[] { Breezy, Windy, Light, Night, System_, Glass_ };
+    /// <summary>Najpierw cztery główne motywy (Systemowy jest domyślny), potem dodatkowe.</summary>
+    public static Theme[] All => new[] { System_, Light, Night, Breezy, Windy, Glass_ };
     public static Theme ByName(string? name) =>
-        All.FirstOrDefault(t => t.Name == name) ?? Breezy;
+        All.FirstOrDefault(t => t.Name == name) ?? System_;
+
+    /// <summary>Kolor pośredni razem z przezroczystością (do płynnej zmiany motywu).</summary>
+    private static Color Between(Color a, Color b, float t)
+    {
+        if (a.IsEmpty) return b;
+        if (b.IsEmpty) return a;
+        int L(int x, int y) => (int)MathF.Round(x + (y - x) * t);
+        return Color.FromArgb(L(a.A, b.A), L(a.R, b.R), L(a.G, b.G), L(a.B, b.B));
+    }
+
+    /// <summary>
+    /// Motyw „w połowie drogi” między dwoma motywami. Dzięki niemu paski, karty i przyciski przechodzą płynnie
+    /// z jednych barw w drugie zamiast przeskakiwać. Nie dotyczy motywu Szkło (tam tło rysuje Windows).
+    /// </summary>
+    public static Theme Blend(Theme a, Theme b, float t)
+    {
+        var art = b.BreezeStrength > 0f ? b : a;
+        return new Theme
+        {
+            Name = b.Name,
+            Dark = t < 0.5f ? a.Dark : b.Dark,
+            Sheen = b.Sheen,
+            Breeze = a.Breeze || b.Breeze,
+            BreezeStrength = a.BreezeStrength + (b.BreezeStrength - a.BreezeStrength) * t,
+            ArtAccent = art.ArtAccent,
+            ArtDark = art.ArtDark,
+            Wallpaper = b.Wallpaper,
+            Swatch = b.Swatch,
+            TintAmount = b.TintAmount,
+            Accent = Between(a.Accent, b.Accent, t),
+            PageBase = Between(a.Behind, b.Behind, t),
+            ChromeSolid = Between(a.ChromeSolid, b.ChromeSolid, t),
+            TabHover = Between(a.TabHover, b.TabHover, t),
+            TabActive = Between(a.TabActive, b.TabActive, t),
+            Text = Between(a.Text, b.Text, t),
+            TextDim = Between(a.TextDim, b.TextDim, t),
+            Pill = Between(a.Pill, b.Pill, t),
+            PillBorder = Between(a.PillBorder, b.PillBorder, t),
+            ButtonHover = Between(a.ButtonHover, b.ButtonHover, t),
+            Chip = Between(a.Chip, b.Chip, t),
+            ChipHover = Between(a.ChipHover, b.ChipHover, t),
+            Menu = Between(a.Menu, b.Menu, t),
+            MenuHover = Between(a.MenuHover, b.MenuHover, t),
+            PageBack = Between(a.PageBack, b.PageBack, t),
+            Separator = Between(a.Separator, b.Separator, t),
+        };
+    }
+
+    /// <summary>Czy dwa motywy wyglądają tak samo (wtedy nie ma czego animować).</summary>
+    public static bool Same(Theme a, Theme b) =>
+        a.Dark == b.Dark && a.Glass == b.Glass && a.Wallpaper == b.Wallpaper && a.Accent == b.Accent &&
+        a.ChromeSolid == b.ChromeSolid && a.TabActive == b.TabActive && a.Menu == b.Menu && a.Behind == b.Behind;
 }

@@ -6,476 +6,417 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
 %%FONTFACE%%
-:root{--bg:#0b3f4c;--panel:#0f5060;--panel2:#136678;--line:rgba(255,255,255,.14);--text:#eafbfa;--dim:#a4d6d5;
-  --accent:#2dd4cf;--on:#06242c;--danger:#ff6b6b;--hover:rgba(255,255,255,.07);--swoff:rgba(255,255,255,.22);--thumb:rgba(255,255,255,.22);
-  --accent-soft:rgba(45,212,207,.18);--ring:rgba(45,212,207,.28);--btnhover:#1a7a8f;--glow1:rgba(45,212,207,.16);--glow2:rgba(94,234,212,.10);
-  --shadow:0 10px 30px rgba(0,0,0,.18);color-scheme:dark}
 %%ROOTCSS%%
+:root{--ease:cubic-bezier(.22,.7,.2,1)}
 *{box-sizing:border-box}
 html{background:var(--bg);scroll-behavior:smooth}
-html[data-fx="off"] *,html[data-fx="off"] body::before{animation:none!important;transition:none!important;scroll-behavior:auto!important}
+html[data-fx="off"] *,html[data-fx="off"] *::before,html[data-fx="off"] *::after{animation:none!important;transition:none!important}
+html[data-fx="off"]{scroll-behavior:auto!important}
+::view-transition-old(root),::view-transition-new(root){animation-duration:.55s;animation-timing-function:ease-in-out}
 html,body{margin:0}
-body{font-family:"BreezyUI","Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;color:var(--text);
-  background:radial-gradient(900px 500px at 85% -10%,var(--glow1),transparent 70%),
-             radial-gradient(700px 500px at 0% 100%,var(--glow2),transparent 70%),var(--wall,var(--bg));
-  background-color:var(--bg);background-attachment:fixed;min-height:100vh;
-  animation:enter .45s cubic-bezier(.2,.7,.2,1) backwards}
-/* Breezy: delikatne promienie światła, które powoli „oddychają” */
-html[data-breeze="on"] body::before{content:"";position:fixed;inset:-12% -8% 0 -8%;pointer-events:none;z-index:-1;transform-origin:22% 0;
-  background:conic-gradient(from 100deg at 22% 0,transparent 0deg,var(--ray) 6deg,transparent 14deg,transparent 24deg,var(--ray) 29deg,transparent 34deg,transparent 46deg,var(--ray) 55deg,transparent 66deg);
-  -webkit-mask-image:radial-gradient(90% 90% at 22% 0,#000,transparent 80%);mask-image:radial-gradient(90% 90% at 22% 0,#000,transparent 80%);
-  animation:sway 26s steps(260) infinite alternate}
+body{font-family:"BreezyUI","Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;color:var(--text);font-size:15px;line-height:1.5;-webkit-font-smoothing:antialiased;
+  background:radial-gradient(900px 520px at 88% -8%,var(--glow1),transparent 70%),radial-gradient(700px 500px at 0% 100%,var(--glow2),transparent 70%),var(--wall,var(--bg));
+  background-color:var(--bg);background-attachment:fixed;min-height:100vh;animation:enter .7s var(--ease) backwards}
+/* Breezy: delikatne promienie światła, które powoli się kołyszą */
+html[data-breeze="on"] body::before{content:"";position:fixed;inset:-12% -8% 0 -8%;pointer-events:none;z-index:-1;transform-origin:20% 0;
+  background:conic-gradient(from 100deg at 20% 0,transparent 0deg,var(--ray) 6deg,transparent 14deg,transparent 24deg,var(--ray) 29deg,transparent 35deg,transparent 46deg,var(--ray) 55deg,transparent 66deg);
+  -webkit-mask-image:radial-gradient(90% 90% at 20% 0,#000,transparent 80%);mask-image:radial-gradient(90% 90% at 20% 0,#000,transparent 80%);animation:sway 28s steps(260) infinite alternate}
 html[data-breeze="on"]{--ray:rgba(255,255,255,.55)}
-html[data-breeze="on"][data-dark="on"]{--ray:rgba(190,240,235,.11)}
+html[data-breeze="on"][data-dark="on"]{--ray:rgba(224,242,239,.11)}
 @keyframes sway{from{transform:rotate(-2.5deg)}to{transform:rotate(2.5deg)}}
-@media (prefers-reduced-motion:reduce){html body::before{animation:none!important}}
-@keyframes enter{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@keyframes enter{from{opacity:0}to{opacity:1}}
 ::-webkit-scrollbar{width:10px}
 ::-webkit-scrollbar-track{background:transparent}
 ::-webkit-scrollbar-thumb{background:var(--thumb);border-radius:10px;border:2px solid transparent;background-clip:content-box}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.hide{display:none!important}
 
-.layout{display:grid;grid-template-columns:260px minmax(0,1fr);max-width:1100px;margin:0 auto}
-nav{position:sticky;top:0;height:100vh;padding:36px 20px;display:flex;flex-direction:column;gap:6px}
-.brand{display:flex;align-items:center;gap:12px;margin:0 8px 22px}
-.brand svg{width:40px;height:40px}
-.brand b{font-size:19px;font-weight:700}
-.brand small{display:block;color:var(--text);opacity:.85;font-size:12px;margin-top:2px}
-nav a{display:block;padding:11px 16px;border-radius:14px;color:var(--dim);text-decoration:none;font-size:15px;cursor:pointer;
-  border:1px solid transparent;transition:background-color .14s ease,color .14s ease,border-color .14s ease}
-nav a{color:var(--text)}
-nav a:hover{background:var(--hover);color:var(--text);border-color:var(--hb)}
-nav a.on{background:var(--accent-soft);color:var(--text);box-shadow:inset 3px 0 0 var(--accent)}
+.layout{display:grid;grid-template-columns:270px minmax(0,1fr);max-width:1140px;margin:0 auto}
+nav{position:sticky;top:0;height:100vh;padding:34px 22px 24px 20px;display:flex;flex-direction:column;overflow:auto}
+nav h1{font-size:25px;font-weight:600;letter-spacing:-.3px;margin:0 14px 18px}
+.find{position:relative;margin:0 0 16px}
+.find svg{position:absolute;left:15px;top:13px;width:17px;height:17px;color:var(--dim);pointer-events:none}
+.find input[type=text]{width:100%;min-width:0;padding-left:42px;border-radius:99px}
+nav a{position:relative;z-index:1;display:flex;align-items:center;gap:13px;padding:0 14px;height:42px;border-radius:14px;color:var(--text);text-decoration:none;font-size:14.5px;cursor:pointer;transition:background-color .3s ease}
+nav a svg{width:19px;height:19px;color:var(--dim);transition:color .35s ease}
+nav a:hover{background:var(--hover)}
+nav a.on svg{color:var(--accent)}
+.links{position:relative;display:grid;gap:2px}
+.links i{position:absolute;left:0;right:0;top:0;height:42px;border-radius:14px;background:var(--accent-soft);transition:transform .55s var(--ease)}
 
-main{padding:36px 28px 120px 8px}
-h1{font-size:30px;margin:0 0 6px}
-.lead{color:var(--text);opacity:.88;margin:0 0 34px}
-section{margin-bottom:44px;scroll-margin-top:24px}
-section>h2{font-size:20px;margin:0 0 16px;font-weight:650}
-.card{background:var(--panel);border:1px solid var(--line);border-radius:24px;padding:8px 28px;box-shadow:var(--shadow);
-  -webkit-backdrop-filter:blur(18px) saturate(1.2);backdrop-filter:blur(18px) saturate(1.2)}
-.row{display:flex;align-items:center;justify-content:space-between;gap:24px;padding:22px 0;border-bottom:1px solid var(--line)}
+main{padding:36px 24px 32vh 14px}
+section{margin-bottom:46px;scroll-margin-top:28px}
+section>h2{font-size:21px;margin:0 0 4px;font-weight:600;letter-spacing:-.2px}
+section>p{margin:0 0 16px;opacity:.84;max-width:64ch}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:26px;padding:4px 28px;box-shadow:var(--shadow);-webkit-backdrop-filter:blur(22px) saturate(1.1);backdrop-filter:blur(22px) saturate(1.1)}
+.row{display:flex;align-items:center;justify-content:space-between;gap:28px;padding:20px 0;border-bottom:1px solid var(--line)}
 .row:last-child{border-bottom:0}
 .row.col{flex-direction:column;align-items:stretch;gap:16px}
-.lbl b{display:block;font-size:15px;font-weight:600}
-.lbl span{display:block;color:var(--dim);font-size:13px;margin-top:3px;max-width:420px}
+.lbl b{display:block;font-weight:600}
+.lbl span{display:block;text-wrap:pretty;color:var(--dim);font-size:13.5px;margin-top:2px;max-width:54ch}
 .ctl{display:flex;align-items:center;gap:10px;flex:none}
-.err{color:var(--danger);font-size:12.5px;margin-top:6px;min-height:0}
+.err{color:var(--danger);font-size:13px;margin-top:6px;max-width:320px}
 
 /* Przełącznik */
-.sw{position:relative;display:inline-block;width:50px;height:28px;flex:none}
+.sw{position:relative;display:inline-block;width:52px;height:30px;flex:none}
 .sw input{position:absolute;opacity:0;inset:0;width:100%;height:100%;margin:0;cursor:pointer;z-index:1}
-.sw span{position:absolute;inset:0;border-radius:28px;background:var(--swoff);transition:background-color .15s ease}
-.sw span::after{content:"";position:absolute;left:3px;top:3px;width:22px;height:22px;border-radius:50%;background:#fff;
-  transition:transform .22s cubic-bezier(.3,1.4,.5,1);box-shadow:0 1px 4px rgba(0,0,0,.35)}
+.sw span{position:absolute;inset:0;border-radius:30px;background:var(--swoff);transition:background-color .4s ease}
+.sw span::after{content:"";position:absolute;left:4px;top:4px;width:22px;height:22px;border-radius:50%;background:#fff;transition:transform .45s var(--ease);box-shadow:0 1px 5px rgba(0,0,0,.28)}
 .sw input:checked+span{background:var(--accent)}
 .sw input:checked+span::after{transform:translateX(22px)}
 .sw input:focus-visible+span{outline:2px solid var(--accent);outline-offset:3px}
 
-/* Pola */
-input[type=text],select{height:42px;min-width:230px;padding:0 16px;border-radius:14px;border:1px solid var(--line);background:var(--panel2);
-  color:var(--text);font:inherit;font-size:14px;outline:0;transition:border-color .15s ease,box-shadow .15s ease}
+/* Pola i przyciski */
+input[type=text],select{height:43px;min-width:230px;padding:0 17px;border-radius:15px;border:1px solid var(--line);background:var(--panel2);font-size:14.5px;outline:0;transition:border-color .3s ease,box-shadow .3s ease}
+input[type=text]::placeholder{color:var(--dim);opacity:1}
 input[type=text]:hover,select:hover{border-color:var(--hb)}
-input[type=text]:focus,select:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--ring)}
-input[type=text]:disabled{opacity:.45}
+input[type=text]:focus,select:focus{border-color:var(--accent);box-shadow:0 0 0 4px var(--ring)}
+input[type=text]:disabled{opacity:.5}
+select{appearance:none;-webkit-appearance:none;padding-right:44px;cursor:pointer;background-repeat:no-repeat;background-size:6px 6px,6px 6px;background-position:right 24px center,right 18px center;
+  background-image:linear-gradient(45deg,transparent 50%,var(--dim) 50%),linear-gradient(-45deg,transparent 50%,var(--dim) 50%)}
 select option{background:var(--solid);color:var(--text)}
-input[readonly]{opacity:.85}
-.wide{min-width:300px}
-input[type=color]{width:46px;height:42px;padding:3px;border-radius:14px;border:1px solid var(--line);background:var(--panel2);cursor:pointer}
+.wide{min-width:310px!important}
+input[type=color]{width:48px;height:43px;padding:4px;border-radius:15px;border:1px solid var(--line);background:var(--panel2);cursor:pointer}
 input[type=color]::-webkit-color-swatch-wrapper{padding:0}
-input[type=color]::-webkit-color-swatch{border:0;border-radius:10px}
+input[type=color]::-webkit-color-swatch{border:0;border-radius:11px}
+.b{height:43px;padding:0 19px;border-radius:99px;border:1px solid var(--line);background:var(--panel2);font-size:14.5px;white-space:nowrap;transition:background-color .3s ease,border-color .3s ease,filter .3s ease,transform .35s var(--ease)}
+.b:hover{background:var(--btnhover);border-color:var(--hb)}
+.b:active{transform:scale(.975)}
+.b:disabled{opacity:.55;cursor:default}
+.b.primary{background:var(--accent);border-color:transparent;color:var(--on);font-weight:600}
+.b.primary:hover{filter:brightness(1.07)}
+.b.danger{color:var(--danger)}
+.b.danger.armed{background:var(--danger);color:var(--solid);border-color:transparent;font-weight:600}
+.b.small{height:36px;padding:0 15px;font-size:13.5px}
 
-button{height:42px;padding:0 18px;border-radius:14px;border:1px solid var(--line);background:var(--panel2);color:var(--text);
-  font:inherit;font-size:14px;cursor:pointer;transition:background-color .14s ease,border-color .14s ease,transform .14s ease}
-button:hover{background:var(--btnhover);border-color:var(--hb)}
-button:active{transform:scale(.98)}
-button.primary{background:var(--accent);border-color:transparent;color:var(--on);font-weight:600}
-button.primary:hover{filter:brightness(1.1);background:var(--accent)}
-button.danger{border-color:rgba(255,107,107,.45);color:var(--danger)}
-.upd{display:flex;flex-direction:column;align-items:flex-end;gap:8px}
-.upd .st{color:var(--dim);font-size:13px;max-width:360px;text-align:right}
-.upd .st.ok{color:var(--accent)}
-.upd .st.bad{color:var(--danger)}
-.upd .pg{width:260px;height:6px;border-radius:6px;background:var(--hover);overflow:hidden;display:none}
-.upd .pg i{display:block;height:100%;width:0;background:var(--accent);border-radius:6px;transition:width .2s ease}
-button.danger:hover{background:rgba(255,107,107,.12)}
-button.danger.armed{background:var(--danger);color:#2a0606;border-color:transparent;font-weight:600}
-
-/* Przyciski wyboru (segmenty) */
-.seg{display:inline-flex;padding:4px;gap:4px;border-radius:16px;background:var(--panel2);border:1px solid var(--line)}
-.seg button{height:34px;border:0;background:transparent;border-radius:12px;padding:0 16px;color:var(--dim);white-space:nowrap}
-.seg button:hover{background:var(--hover);color:var(--text)}
-.seg button.on{background:var(--accent);color:var(--on);font-weight:600}
-/* miniatury kształtów kart */
+/* Wybór z kilku opcji: tło zaznaczenia płynnie przejeżdża */
+.seg{position:relative;display:inline-flex;padding:4px;border-radius:99px;background:var(--panel2);border:1px solid var(--line);flex:none}
+.seg button{position:relative;z-index:1;height:35px;border:0;background:transparent;border-radius:99px;padding:0 16px;color:var(--dim);white-space:nowrap;font-size:14px;transition:color .35s ease}
+.seg button:hover{color:var(--text)}
+.seg button.on{color:var(--on);font-weight:600}
+.seg>i{position:absolute;top:4px;left:0;width:0;height:35px;border-radius:99px;background:var(--accent);transition:transform .5s var(--ease),width .5s var(--ease)}
 .sh{display:inline-block;width:22px;height:13px;margin-right:8px;vertical-align:-1px;border:1.5px solid currentColor}
-.sh.semi{border-radius:7px 7px 0 0;border-bottom-color:transparent}
-.sh.pill{border-radius:13px}
-.sh.square{border-radius:0;border-bottom-color:transparent}
+.sh.semi{border-radius:7px 7px 0 0;border-bottom-color:transparent}.sh.pill{border-radius:13px}.sh.square{border-bottom-color:transparent}
 
-/* Karty motywów i tapet */
-.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:12px}
-.pick{display:flex;flex-direction:column;gap:8px;padding:8px;border-radius:16px;border:2px solid transparent;background:var(--panel2);
-  cursor:pointer;color:var(--text);height:auto;text-align:left;font-size:13px;transition:border-color .15s ease,transform .15s ease}
-.pick:hover{transform:translateY(-2px);background:var(--panel2);border-color:var(--hb)}
-.pick.on{border-color:var(--accent)}
-.pick .pv{height:58px;border-radius:11px;border:1px solid var(--line)}
-.pick .nm{padding:0 4px 2px}
-.pv.th{display:grid;grid-template-rows:14px 1fr;overflow:hidden}
-.pv.th i{display:block}
-.photoinfo{color:var(--dim);font-size:13px}
+/* Motywy i tapety */
+.cards{display:grid;align-items:start;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:18px 16px}
+.cards.w{grid-template-columns:repeat(auto-fill,minmax(112px,1fr))}
+.pick{padding:0;border:0;background:transparent;text-align:left;font-size:14px;border-radius:18px}
+.pick .pv{display:block;position:relative;height:96px;border-radius:18px;overflow:hidden;box-shadow:0 0 0 1px var(--line);transition:box-shadow .4s ease,transform .5s var(--ease)}
+.cards.w .pv{height:66px;border-radius:15px}
+.pick:hover .pv{transform:translateY(-3px)}
+.pick.on .pv{box-shadow:0 0 0 3px var(--accent)}
+.pick .nm{display:block;margin:10px 3px 0;font-weight:500}
+.pick.on .nm{font-weight:600}
+.pick small{display:block;margin:1px 3px 0;color:var(--dim);font-size:12.5px;line-height:1.4}
+.pv .bar{position:absolute;inset:0 0 auto;height:26%}
+.pv .tab{position:absolute;left:9%;top:9%;width:32%;height:17%;border-radius:6px 6px 0 0}
+.pv .ad{position:absolute;left:22%;right:22%;top:48%;height:15%;border-radius:20px;opacity:.9}
+.pv .half{position:absolute;inset:0;clip-path:polygon(56% 0,100% 0,100% 100%,38% 100%)}
 
-.hint{color:var(--dim);font-size:13px}
-.about{color:var(--text);font-size:13.5px;line-height:1.7;padding:6px 0 18px}
-.about b{color:var(--text);font-weight:600}
-.saved{position:fixed;right:24px;bottom:22px;box-shadow:var(--shadow);background:var(--solid);border:1px solid var(--line);border-radius:14px;padding:10px 16px;
-  font-size:13px;color:var(--dim);opacity:0;transform:translateY(6px);transition:opacity .2s ease,transform .2s ease;pointer-events:none}
+/* Witryny z danymi */
+.tools{display:flex;gap:10px;align-items:center;padding:16px 0 12px}
+.tools input[type=text]{flex:1;min-width:0}
+.sites{max-height:430px;overflow:auto;margin:0 -14px 12px}
+.site{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:14px;align-items:center;padding:10px 14px;border-radius:16px;transition:background-color .25s ease,opacity .35s ease,transform .45s var(--ease)}
+.site:hover{background:var(--hover)}
+.site.gone{opacity:0;transform:translateX(-24px)}
+.site .ic{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;color:#fff;font-weight:600;font-size:14px;overflow:hidden}
+.site .ic img{width:20px;height:20px;object-fit:contain}
+.site b{display:block;font-weight:600;font-size:14.5px;overflow:hidden;text-overflow:ellipsis}
+.site span.n{color:var(--dim);font-size:13px}
+.perm{display:inline-flex;align-items:center;gap:6px;height:28px;margin:6px 6px 0 0;padding:0 5px 0 12px;border-radius:99px;border:1px solid var(--line);font-size:12.5px}
+.perm.no{color:var(--dim)}
+.perm button{width:20px;height:20px;border:0;border-radius:50%;background:transparent;display:grid;place-items:center;padding:0;transition:background-color .25s ease}
+.perm button:hover{background:var(--btnhover)}
+.perm svg{width:11px;height:11px}
+.none{padding:14px;color:var(--dim);font-size:14px}
+
+.upd{display:flex;flex-direction:column;align-items:flex-end;gap:8px}
+.upd .st{color:var(--dim);font-size:13.5px;max-width:340px;text-align:right}
+.upd .st.ok{color:var(--accent)}.upd .st.bad{color:var(--danger)}
+.upd .pg{width:260px;height:6px;border-radius:6px;background:var(--hover);overflow:hidden;display:none}
+.upd .pg i{display:block;height:100%;width:0;background:var(--accent);border-radius:6px;transition:width .4s ease}
+.about{display:flex;align-items:center;gap:20px;padding:24px 0 22px;border-bottom:1px solid var(--line)}
+.about svg{width:58px;height:58px;flex:none;color:var(--accent)}
+.about b{display:block;font-size:19px;font-weight:600}
+.about span{color:var(--dim);font-size:14px}
+.keys{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:9px 26px;font-size:14px}
+.keys div{display:flex;justify-content:space-between;gap:12px;color:var(--dim)}
+kbd{font:inherit;font-size:12.5px;padding:2px 9px;border-radius:8px;border:1px solid var(--line);background:var(--panel2);color:var(--text);white-space:nowrap}
+.nothing{color:var(--dim);padding:20px 4px}
+.saved{position:fixed;right:26px;bottom:24px;z-index:5;box-shadow:var(--shadow);background:var(--solid);border:1px solid var(--line);border-radius:99px;padding:11px 20px;font-size:14px;opacity:0;transform:translateY(12px);transition:opacity .35s ease,transform .5s var(--ease);pointer-events:none}
 .saved.show{opacity:1;transform:none}
-@media (max-width:820px){.layout{grid-template-columns:1fr}nav{position:static;height:auto;flex-direction:row;flex-wrap:wrap;padding:18px}.brand{display:none}main{padding:8px 18px 100px}}
+@media (max-width:860px){.layout{grid-template-columns:1fr}nav{position:static;height:auto;padding:22px 18px 6px}.links{display:flex;flex-wrap:wrap}.links i{display:none}main{padding:14px 18px 60px}.row{flex-wrap:wrap}.card{padding:4px 20px}}
 </style>
 </head>
 <body>
 <div class="layout">
-<nav id="nav">
-  <div class="brand">
-    <svg viewBox="0 0 256 256" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-      <defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2563eb"/><stop offset="1" stop-color="#06b6d4"/></linearGradient></defs>
-      <rect width="256" height="256" rx="58" fill="url(#g)"/>
-      <g transform="translate(0,12)" fill="none" stroke="#fff" stroke-width="14" stroke-linecap="round">
-        <path d="M52 84 H156 A24 24 0 1 0 132 60"/><path d="M36 128 H190 A28 28 0 1 1 162 156"/><path d="M60 196 H120 A18 18 0 1 0 102 178"/>
-      </g>
-    </svg>
-    <div><b>%%NAME%%</b><small>Ustawienia</small></div>
-  </div>
-  <a data-go="wyglad" class="on">Wygląd</a>
-  <a data-go="start">Start</a>
-  <a data-go="wyszukiwanie">Wyszukiwanie</a>
-  <a data-go="karty">Karty i pasek</a>
-  <a data-go="prywatnosc">Prywatność</a>
-  <a data-go="ogolne">Ogólne</a>
+<nav aria-label="Działy ustawień">
+  <h1>Ustawienia</h1>
+  <div class="find"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input type="text" id="find" placeholder="Szukaj ustawienia" aria-label="Szukaj ustawienia" spellcheck="false"></div>
+  <div class="links" id="links"><i></i></div>
 </nav>
 
 <main>
-  <h1>Ustawienia</h1>
-  <p class="lead">Zmiany zapisują się i działają od razu.</p>
-
-  <section id="wyglad">
-    <h2>Wygląd</h2>
+  <section id="motywy" data-i="M12 3a9 9 0 100 18c1.4 0 2-1 2-2 0-1.6-1.2-1.8-1.2-3 0-1 .8-1.6 1.9-1.6H17a4 4 0 004-4C21 6.4 17 3 12 3z|M7.5 11.5h.01|M10.5 7.5h.01|M15 7.8h.01">
+    <h2>Motywy</h2><p>Zmieniają całe okno: karty, menu, pasek adresu, nową kartę i te ustawienia.</p>
     <div class="card">
-      <div class="row col">
-        <div class="lbl"><b>Motyw</b><span>Żywe kolory na nowej karcie, a na paskach i w menu spokojne, przydymione szkło w tym samym odcieniu.</span></div>
-        <div class="cards" id="themes"></div>
-      </div>
-      <div class="row col">
-        <div class="lbl"><b>Tapeta strony startowej</b><span>„Zgodna z motywem” zmienia się razem z motywem. Możesz wybrać inną tapetę albo własne zdjęcie.</span></div>
-        <div class="cards" id="walls"></div>
-        <div class="ctl"><button id="pickPhoto" type="button">Wybierz zdjęcie…</button><span class="photoinfo" id="photoInfo"></span></div>
-      </div>
-      <div class="row">
-        <div class="lbl"><b>Animowane tło</b><span>Powoli płynące smugi wiatru i rozmyte kule światła. Stoją, gdy karta lub okno jest nieaktywne.</span></div>
-        <label class="sw"><input type="checkbox" data-k="AnimatedBackground"><span></span></label>
-      </div>
-      <div class="row">
-        <div class="lbl"><b>Animacje programu</b><span>Płynne wysuwanie kart, podświetlenia i menu. Wyłącz, jeśli komputer jest wolny.</span></div>
-        <label class="sw"><input type="checkbox" data-k="Animations"><span></span></label>
-      </div>
-      <div class="row">
-        <div class="lbl"><b>Kolor akcentu</b><span>Kolor zaznaczeń, aktywnej karty i przycisków.</span></div>
-        <div class="ctl"><input type="color" id="accent"><button id="accentReset" type="button">Domyślny</button></div>
-      </div>
-      <div class="row">
-        <div class="lbl"><b>Zaokrąglenie rogów</b><span>Jak okrągłe są paski, menu i pola.</span></div>
-        <div class="seg" data-k="CornerRadius">
-          <button type="button" data-v="small">Małe</button><button type="button" data-v="medium">Średnie</button><button type="button" data-v="full">Pełne</button>
-        </div>
-      </div>
+      <div class="row col"><div class="cards" id="themes" role="radiogroup" aria-label="Motyw"></div></div>
+      <div class="row"><div class="lbl"><b>Kolor akcentu</b><span>Zaznaczenia, aktywna karta i przyciski.</span></div>
+        <div class="ctl"><input type="color" id="accent" aria-label="Kolor akcentu"><button id="accentReset" type="button" class="b">Kolor motywu</button></div></div>
     </div>
   </section>
 
-  <section id="start">
-    <h2>Start</h2>
+  <section id="wyglad" data-i="M4 5h16v14H4z|M4 15l4.5-4.5 4 4 2.5-2.5L20 17|M15.5 9h.01">
+    <h2>Wygląd</h2><p>Tapeta nowej karty, kształty i ruch.</p>
     <div class="card">
-      <div class="row">
-        <div class="lbl"><b>Przy uruchomieniu</b><span>Co otwiera się po starcie programu.</span></div>
-        <div class="seg" data-k="StartupMode">
-          <button type="button" data-v="start">Strona startowa</button><button type="button" data-v="continue">Poprzednie karty</button><button type="button" data-v="page">Wybrana strona</button>
-        </div>
-      </div>
-      <div class="row" id="startupPageRow">
-        <div class="lbl"><b>Strona przy uruchomieniu</b><span>Adres otwierany po starcie, gdy wybrano „Wybrana strona”.</span></div>
-        <div><input type="text" class="wide" data-k="StartupPage" placeholder="https://"><div class="err" data-err="StartupPage"></div></div>
-      </div>
-      <div class="row">
-        <div class="lbl"><b>Kafelki na stronie startowej</b><span>Skróty pod polem wyszukiwania. Przeciągnij kafelek, żeby zmienić kolejność; prawy przycisk edytuje lub usuwa.</span></div>
-        <div class="ctl"><button id="restoreTiles" type="button">Przywróć domyślne</button><label class="sw"><input type="checkbox" data-k="ShowTiles"><span></span></label></div>
-      </div>
-      <div class="row">
-        <div class="lbl"><b>Pole wyszukiwania na stronie startowej</b><span>Duży pasek pod zegarem.</span></div>
-        <label class="sw"><input type="checkbox" data-k="ShowSearchOnStart"><span></span></label>
-      </div>
-      <div class="row">
-        <div class="lbl"><b>Strona startowa</b><span>Puste pole oznacza wbudowaną stronę Breezy.</span></div>
-        <div><input type="text" class="wide" data-k="HomePage" placeholder="Puste = strona startowa Breezy"><div class="err" data-err="HomePage"></div></div>
-      </div>
-      <div class="row">
-        <div class="lbl"><b>Miasto</b><span>Dla pogody na stronie startowej.</span></div>
-        <input type="text" data-k="City" placeholder="np. Warszawa">
-      </div>
-      <div class="row">
-        <div class="lbl"><b>Zegar 24-godzinny</b><span>Format godziny na stronie startowej.</span></div>
-        <label class="sw"><input type="checkbox" data-k="Use24HourClock"><span></span></label>
-      </div>
+      <div class="row col"><div class="lbl"><b>Tapeta nowej karty</b><span>„Zgodna z motywem” zmienia się razem z motywem.</span></div>
+        <div class="cards w" id="walls" role="radiogroup" aria-label="Tapeta"></div>
+        <div class="ctl"><button id="pickPhoto" type="button" class="b">Wybierz zdjęcie…</button><span class="lbl"><span id="photoInfo"></span></span></div></div>
+      <div class="row"><div class="lbl"><b>Animowane tło</b><span>Promienie światła i powolny wiatr. Zatrzymują się, gdy okno jest nieaktywne.</span></div><label class="sw"><input type="checkbox" data-k="AnimatedBackground" aria-label="Animowane tło"><span></span></label></div>
+      <div class="row"><div class="lbl"><b>Ruch w programie</b><span id="motionInfo"></span></div><div class="seg" data-k="Motion"><button type="button" data-v="auto">Jak w Windows</button><button type="button" data-v="full">Pełny</button><button type="button" data-v="reduced">Ograniczony</button></div></div>
+      <div class="row"><div class="lbl"><b>Zaokrąglenie rogów</b><span>Pola, menu i kafelki.</span></div><div class="seg" data-k="CornerRadius"><button type="button" data-v="small">Małe</button><button type="button" data-v="medium">Średnie</button><button type="button" data-v="full">Pełne</button></div></div>
     </div>
   </section>
 
-  <section id="wyszukiwanie">
-    <h2>Wyszukiwanie</h2>
+  <section id="nowa" data-i="M5 5h5v5H5z|M14 5h5v5h-5z|M5 14h5v5H5z|M16.5 14v5|M14 16.5h5">
+    <h2>Nowa karta</h2><p>Co widać po otwarciu pustej karty.</p>
     <div class="card">
-      <div class="row">
-        <div class="lbl"><b>Wyszukiwarka</b><span>Używają jej pasek adresu i pole na stronie startowej.</span></div>
-        <select data-k="SearchEngine" id="engine"></select>
-      </div>
-      <div class="row">
-        <div class="lbl"><b>Własny adres wyszukiwania</b><span>Aktywny po wybraniu „Własny”. Wpisz adres z <code>{query}</code> w miejscu szukanej frazy, np. https://example.com/search?q={query}</span></div>
-        <div><input type="text" class="wide" data-k="CustomSearchUrl" id="customUrl" placeholder="https://example.com/search?q={query}"><div class="err" data-err="CustomSearchUrl"></div></div>
-      </div>
+      <div class="row"><div class="lbl"><b>Kafelki</b><span>Własne skróty, najczęściej odwiedzane strony i zakładki. Własne kafelki przeciągniesz myszą.</span></div><div class="ctl"><button id="restoreTiles" type="button" class="b danger" data-arm="Zastąpić moje kafelki?">Przywróć zestaw</button><label class="sw"><input type="checkbox" data-k="ShowTiles" aria-label="Kafelki"><span></span></label></div></div>
+      <div class="row"><div class="lbl"><b>Pole wyszukiwania</b><span>Duże pole pod zegarem.</span></div><label class="sw"><input type="checkbox" data-k="ShowSearchOnStart" aria-label="Pole wyszukiwania"><span></span></label></div>
+      <div class="row"><div class="lbl"><b>Miasto</b><span>Do prognozy pogody (Open-Meteo).</span></div><input type="text" data-k="City" placeholder="np. Warszawa" aria-label="Miasto"></div>
+      <div class="row"><div class="lbl"><b>Zegar 24-godzinny</b><span>Po wyłączeniu godziny pokazują się z AM i PM.</span></div><label class="sw"><input type="checkbox" data-k="Use24HourClock" aria-label="Zegar 24-godzinny"><span></span></label></div>
     </div>
   </section>
 
-  <section id="karty">
-    <h2>Karty i pasek</h2>
+  <section id="karty" data-i="M3 9h12v11H3z|M7 5h14v11">
+    <h2>Karty</h2><p>Kartę przypniesz, wyciszysz lub powielisz z menu pod prawym przyciskiem myszy.</p>
     <div class="card">
-      <div class="row">
-        <div class="lbl"><b>Pasek zakładek</b><span>Pokazuj zakładki pod paskiem adresu.</span></div>
-        <label class="sw"><input type="checkbox" data-k="ShowBookmarksBar"><span></span></label>
-      </div>
-      <div class="row">
-        <div class="lbl"><b>Kształt kart</b><span>Półokrągłe mają miękkie górne rogi, okrągłe wyglądają jak pigułki, prostokątne mają ostre rogi.</span></div>
-        <div class="seg" data-k="TabShape">
-          <button type="button" data-v="semi"><i class="sh semi"></i>Półokrągłe</button><button type="button" data-v="pill"><i class="sh pill"></i>Okrągłe</button><button type="button" data-v="square"><i class="sh square"></i>Prostokątne</button>
-        </div>
-      </div>
-      <div class="row">
-        <div class="lbl"><b>Odstęp paska kart od góry</b><span>Pusty pasek nad kartami; za niego nadal można przeciągać okno.</span></div>
-        <div class="seg" data-k="TabTopGap">
-          <button type="button" data-v="0">Brak</button><button type="button" data-v="4">Mały</button><button type="button" data-v="8">Średni</button><button type="button" data-v="12">Duży</button>
-        </div>
-      </div>
-      <div class="row">
-        <div class="lbl"><b>Przycisk profilu</b><span>Po której stronie paska narzędzi stoi kółko z literą profilu.</span></div>
-        <div class="seg" data-k="ProfileButtonSide">
-          <button type="button" data-v="left">Po lewej</button><button type="button" data-v="right">Po prawej</button>
-        </div>
-      </div>
+      <div class="row"><div class="lbl"><b>Kształt kart</b></div><div class="seg" data-k="TabShape"><button type="button" data-v="semi"><i class="sh semi"></i>Półokrągłe</button><button type="button" data-v="pill"><i class="sh pill"></i>Okrągłe</button><button type="button" data-v="square"><i class="sh square"></i>Prostokątne</button></div></div>
+      <div class="row"><div class="lbl"><b>Odstęp nad kartami</b><span>Za puste miejsce nad kartami można przeciągać okno.</span></div><div class="seg" data-k="TabTopGap"><button type="button" data-v="0">Brak</button><button type="button" data-v="4">Mały</button><button type="button" data-v="8">Średni</button><button type="button" data-v="12">Duży</button></div></div>
     </div>
   </section>
 
-  <section id="prywatnosc">
-    <h2>Prywatność</h2>
+  <section id="interfejs" data-i="M4 5h16v14H4z|M4 10h16|M7.5 7.5h.01">
+    <h2>Interfejs</h2><p>Paski w górnej części okna.</p>
     <div class="card">
-      <div class="row">
-        <div class="lbl"><b>Pamiętaj logowania i ustawienia stron (ciasteczka)</b><span>Po ponownym uruchomieniu zostajesz zalogowany. Wyłączenie usuwa ciasteczka i dane stron przy następnym starcie.</span></div>
-        <label class="sw"><input type="checkbox" data-k="KeepCookies"><span></span></label>
-      </div>
-      <div class="row">
-        <div class="lbl"><b>Zapisane ciasteczka</b><span>Lista stron w tym profilu, z możliwością usunięcia wybranych albo wszystkich.</span></div>
-        <button id="manageCookies" type="button">Zarządzaj…</button>
-      </div>
-      <div class="row">
-        <div class="lbl"><b>Blokuj reklamy i trackery</b><span>Podstawowa lista domen reklamowych.</span></div>
-        <label class="sw"><input type="checkbox" data-k="BlockAds"><span></span></label>
-      </div>
-      <div class="row">
-        <div class="lbl"><b>Dane przeglądania</b><span>Historia, ciasteczka, pamięć podręczna, hasła.</span></div>
-        <button id="clearData" type="button">Wyczyść dane…</button>
-      </div>
+      <div class="row"><div class="lbl"><b>Pasek zakładek</b><span>Pod paskiem adresu (Ctrl+Shift+B).</span></div><label class="sw"><input type="checkbox" data-k="ShowBookmarksBar" aria-label="Pasek zakładek"><span></span></label></div>
+      <div class="row"><div class="lbl"><b>Przycisk profilu</b><span>Kółko z literą na pasku narzędzi.</span></div><div class="seg" data-k="ProfileButtonSide"><button type="button" data-v="left">Po lewej</button><button type="button" data-v="right">Po prawej</button></div></div>
+      <div class="row"><div class="lbl"><b>Profil</b><span>Każdy profil ma osobne zakładki, historię, hasła i ciasteczka. Teraz używasz: <b id="profile" style="display:inline"></b></span></div><button id="newProfile" type="button" class="b">Nowy profil…</button></div>
     </div>
   </section>
 
-  <section id="ogolne">
-    <h2>Ogólne</h2>
+  <section id="wyszukiwanie" data-i="M11 4a7 7 0 100 14 7 7 0 000-14|M20 20l-3.8-3.8">
+    <h2>Wyszukiwanie</h2><p>Dla paska adresu i pola na nowej karcie.</p>
     <div class="card">
-      <div class="row">
-        <div class="lbl"><b>Tłumacz strony na</b><span>Język docelowy dla „Przetłumacz stronę”.</span></div>
-        <select data-k="TranslateTo" id="lang"></select>
-      </div>
-      <div class="row">
-        <div class="lbl"><b>Folder pobierania</b><span>Dokąd trafiają pobrane pliki.</span></div>
-        <div class="ctl"><input type="text" class="wide" id="folder" readonly><button id="pickFolder" type="button">Zmień…</button></div>
-      </div>
-      <div class="row">
-        <div class="lbl"><b>Profil</b><span>Osobne zakładki, historia, hasła i ciasteczka.</span></div>
-        <div class="ctl"><b id="profile"></b><button id="newProfile" type="button">Nowy profil…</button></div>
-      </div>
-      <div class="row">
-        <div class="lbl"><b>Folder danych</b><span id="dataPath"></span></div>
-        <button id="openData" type="button">Otwórz folder</button>
-      </div>
-      <div class="row">
-        <div class="lbl"><b>Aktualizacje</b><span>Najnowsze wydanie z GitHuba. Instalacja jednym kliknięciem, dane i ustawienia zostają.</span></div>
-        <div class="upd"><button id="checkUpdate" type="button" class="primary">Sprawdź aktualizacje</button><div class="st" id="updText"></div><div class="pg" id="updPg"><i></i></div></div>
-      </div>
-      <div class="row">
-        <div class="lbl"><b>Dziennik błędów</b><span>Gdyby coś poszło nie tak, szczegóły są zapisane w pliku.</span></div>
-        <button id="openLogs" type="button">Otwórz folder dziennika</button>
-      </div>
-      <div class="row">
-        <div class="lbl"><b>Przywróć domyślne</b><span>Wszystkie ustawienia wracają do wartości początkowych. Zakładki, historia i hasła zostają.</span></div>
-        <button id="reset" type="button" class="danger">Przywróć domyślne</button>
-      </div>
+      <div class="row"><div class="lbl"><b>Wyszukiwarka</b></div><select data-k="SearchEngine" id="engine" aria-label="Wyszukiwarka"></select></div>
+      <div class="row" id="customRow"><div class="lbl"><b>Własny adres wyszukiwania</b><span>W miejscu szukanej frazy wpisz {query}.</span></div><div><input type="text" class="wide" data-k="CustomSearchUrl" placeholder="https://example.com/search?q={query}" aria-label="Własny adres wyszukiwania"><div class="err" data-err="CustomSearchUrl"></div></div></div>
+      <div class="row"><div class="lbl"><b>Podpowiedzi podczas pisania</b><span id="sugInfo"></span></div><label class="sw"><input type="checkbox" data-k="SearchSuggestions" aria-label="Podpowiedzi podczas pisania"><span></span></label></div>
     </div>
-    <div class="about" style="margin-top:18px"><b>%%NAME%%</b> %%VERSION%% · silnik Chromium (Microsoft Edge WebView2)</div>
   </section>
+
+  <section id="zachowanie" data-i="M12 9a3 3 0 100 6 3 3 0 000-6|M12 3v3|M12 18v3|M3 12h3|M18 12h3|M5.6 5.6l2.1 2.1|M16.3 16.3l2.1 2.1|M5.6 18.4l2.1-2.1|M16.3 7.7l2.1-2.1">
+    <h2>Zachowanie przeglądarki</h2><p>Uruchamianie, strona główna, pobieranie i tłumaczenie.</p>
+    <div class="card">
+      <div class="row"><div class="lbl"><b>Po uruchomieniu</b><span id="startInfo"></span></div><div class="seg" data-k="StartupMode"><button type="button" data-v="start">Nowa karta</button><button type="button" data-v="continue">Poprzednie karty</button><button type="button" data-v="page">Wybrana strona</button></div></div>
+      <div class="row" id="startupPageRow"><div class="lbl"><b>Strona po uruchomieniu</b></div><input type="text" class="wide" data-k="StartupPage" placeholder="https://" aria-label="Strona po uruchomieniu"></div>
+      <div class="row"><div class="lbl"><b>Przycisk strony głównej</b><span>Puste pole otwiera nową kartę Breezy.</span></div><input type="text" class="wide" data-k="HomePage" placeholder="Nowa karta Breezy" aria-label="Adres strony głównej"></div>
+      <div class="row"><div class="lbl"><b>Folder pobierania</b></div><div class="ctl"><input type="text" class="wide" id="folder" readonly aria-label="Folder pobierania"><button id="pickFolder" type="button" class="b">Zmień…</button></div></div>
+      <div class="row"><div class="lbl"><b>Tłumacz strony na</b><span>Dla „Przetłumacz stronę” w menu.</span></div><select data-k="TranslateTo" id="lang" aria-label="Język tłumaczenia"></select></div>
+    </div>
+  </section>
+
+  <section id="prywatnosc" data-i="M12 3l7 2.7v5.8c0 4.4-3 7.6-7 9.5-4-1.9-7-5.1-7-9.5V5.7z|M9 12l2.2 2.2L15.2 10">
+    <h2>Prywatność</h2><p>Te ustawienia działają w silniku przeglądarki, a nie tylko w wyglądzie.</p>
+    <div class="card">
+      <div class="row"><div class="lbl"><b>Blokuj reklamy i trackery</b><span>Znane domeny reklamowe nie są w ogóle ładowane.</span></div><label class="sw"><input type="checkbox" data-k="BlockAds" aria-label="Blokuj reklamy"><span></span></label></div>
+      <div class="row"><div class="lbl"><b>Ochrona przed śledzeniem</b><span id="trk"></span></div><div class="seg" data-k="Tracking"><button type="button" data-v="off">Wył.</button><button type="button" data-v="basic">Podstawowa</button><button type="button" data-v="balanced">Zrównoważona</button><button type="button" data-v="strict">Ścisła</button></div></div>
+      <div class="row"><div class="lbl"><b>Dane przeglądania</b><span>Historia, ciasteczka, pamięć podręczna i hasła, z wybranego okresu.</span></div><button id="clearData" type="button" class="b">Wyczyść dane…</button></div>
+    </div>
+  </section>
+
+  <section id="ciasteczka" data-i="M20.5 12.6A8.6 8.6 0 1111.4 3.5c0 2.4 1.7 3.9 3.8 3.8 0 2.6 2.3 4.9 5.3 5.3z|M8.8 9.6h.01|M8.6 14.6h.01|M13.2 15.8h.01|M12.4 11.8h.01">
+    <h2>Ciasteczka i dane witryn</h2><p>Dzięki ciasteczkom strony pamiętają logowanie i Twoje wybory.</p>
+    <div class="card">
+      <div class="row"><div class="lbl"><b>Pamiętaj logowania i ustawienia stron</b><span id="cookieInfo"></span></div><label class="sw"><input type="checkbox" data-k="KeepCookies" aria-label="Pamiętaj logowania"><span></span></label></div>
+      <div class="row col" style="gap:2px;padding-bottom:4px"><div class="lbl"><b>Witryny z zapisanymi danymi</b><span id="siteSum">Wczytuję…</span></div></div>
+      <div class="tools"><input type="text" id="siteFind" placeholder="Szukaj witryny" aria-label="Szukaj witryny" spellcheck="false"><button type="button" class="b" id="siteRefresh">Odśwież</button><button type="button" class="b danger" id="siteAll" data-arm="Usunąć wszystko i wylogować?">Usuń wszystkie</button></div>
+      <div class="sites" id="sites"></div>
+    </div>
+  </section>
+
+  <section id="informacje" data-i="M12 3a9 9 0 100 18 9 9 0 000-18|M12 11v5|M12 7.8h.01">
+    <h2>O Breezy Browser</h2><p>Wersja, aktualizacje i dane programu.</p>
+    <div class="card">
+      <div class="about"><svg viewBox="0 0 220 190" fill="none" stroke="currentColor" stroke-width="13" stroke-linecap="round" aria-hidden="true"><path d="M28 66H128A25 25 0 1 0 103 41"/><path d="M10 104H168A29 29 0 1 1 139 133"/><path d="M34 142H90A19 19 0 1 1 71 161"/></svg><div><b>%%NAME%% %%VERSION%%</b><span>Silnik Chromium (Microsoft Edge WebView2)</span></div></div>
+      <div class="row"><div class="lbl"><b>Aktualizacje</b><span>Nowe wydania z GitHuba. Zakładki, historia i ustawienia zostają.</span></div><div class="upd"><button id="checkUpdate" type="button" class="b primary">Sprawdź aktualizacje</button><div class="st" id="updText"></div><div class="pg" id="updPg"><i></i></div></div></div>
+      <div class="row"><div class="lbl"><b>Ekran powitalny</b><span>Przejdź jeszcze raz przez pierwszą konfigurację.</span></div><button id="openWelcome" type="button" class="b">Otwórz</button></div>
+      <div class="row col"><div class="lbl"><b>Skróty klawiszowe</b></div><div class="keys" id="keys"></div></div>
+      <div class="row"><div class="lbl"><b>Folder danych</b><span id="dataPath"></span></div><div class="ctl"><button id="openData" type="button" class="b">Otwórz folder</button><button id="openLogs" type="button" class="b">Dziennik błędów</button></div></div>
+      <div class="row"><div class="lbl"><b>Ustawienia początkowe</b><span>Cofa wszystkie zmiany na tej stronie. Zakładki, historia, hasła i kafelki zostają.</span></div><button id="reset" type="button" class="b danger" data-arm="Na pewno przywrócić?">Przywróć</button></div>
+    </div>
+  </section>
+  <div class="nothing hide" id="nothing"></div>
 </main>
 </div>
-<div class="saved" id="saved">Zapisano</div>
+<div class="saved" id="saved" role="status">Zapisano</div>
 
 <script>
 (function(){
-var TOKEN="%%TOKEN%%", S=%%STATE%%;
+var TOKEN="%%TOKEN%%",S=%%STATE%%,root=document.documentElement;
 function $(id){return document.getElementById(id)}
+function all(q,f){[].forEach.call(document.querySelectorAll(q),f)}
+function el(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e}
 function post(o){o.tok=TOKEN;try{window.chrome.webview.postMessage(JSON.stringify(o))}catch(e){}}
 function set(k,v){post({t:'set',k:k,v:v})}
+function action(a){post({t:'action',a:a})}
+function svg(d){var n='http://www.w3.org/2000/svg',s=document.createElementNS(n,'svg');s.setAttribute('viewBox','0 0 24 24');s.setAttribute('fill','none');s.setAttribute('stroke','currentColor');s.setAttribute('stroke-width','1.8');s.setAttribute('stroke-linecap','round');s.setAttribute('stroke-linejoin','round');
+  d.split('|').forEach(function(x){var p=document.createElementNS(n,'path');p.setAttribute('d',x);s.appendChild(p)});return s}
 
-/* Nawigacja po sekcjach: kliknięcie przewija, a podczas przewijania podświetla się bieżący dział */
-var links=[].slice.call(document.querySelectorAll('nav a[data-go]'));
-links.forEach(function(a){a.addEventListener('click',function(){
-  document.getElementById(a.getAttribute('data-go')).scrollIntoView({behavior:'smooth',block:'start'});
-})});
-function spy(){
-  var best=links[0],y=window.innerHeight*0.32;
-  links.forEach(function(a){var s=document.getElementById(a.getAttribute('data-go'));if(s.getBoundingClientRect().top<=y)best=a});
-  if(window.innerHeight+window.scrollY>=document.body.scrollHeight-4)best=links[links.length-1];
-  links.forEach(function(a){a.classList.toggle('on',a===best)});
+/* ---- Działy: lista po lewej podświetla ten, który właśnie czytasz ---- */
+var secs=[].slice.call(document.querySelectorAll('main section')),links=[],spyLock=0;
+secs.forEach(function(s){var a=el('a','');a.href='#'+s.id;a.appendChild(svg(s.getAttribute('data-i')));a.appendChild(el('span','',s.querySelector('h2').textContent));
+  a.onclick=function(e){e.preventDefault();goTo(s.id)};$('links').appendChild(a);links.push(a)});
+function mark(i){links.forEach(function(a,k){a.classList.toggle('on',k===i);if(k===i)a.setAttribute('aria-current','true');else a.removeAttribute('aria-current')});$('links').firstElementChild.style.transform='translateY('+links[i].offsetTop+'px)'}
+function goTo(id){var i=secs.findIndex(function(s){return s.id===id});if(i<0)return;$('find').value='';filter();mark(i);spyLock=Date.now()+900;
+  secs[i].scrollIntoView({behavior:root.getAttribute('data-fx')==='off'?'auto':'smooth',block:'start'})}
+function spy(){if(Date.now()<spyLock)return;var best=0;secs.forEach(function(s,i){if(!s.classList.contains('hide')&&s.getBoundingClientRect().top<=innerHeight*.3)best=i});mark(best)}
+addEventListener('scroll',spy,{passive:true});
+
+/* ---- Wyszukiwanie ustawień (bez zwracania uwagi na polskie znaki) ---- */
+function plain(t){return t.toLowerCase().replace(/ł/g,'l').normalize('NFD').replace(/[\u0300-\u036f]/g,'')}
+function filter(){
+  var q=plain($('find').value.trim()),any=false;
+  secs.forEach(function(s){
+    var whole=!q||plain(s.querySelector('h2').textContent).indexOf(q)>=0,hit=whole;
+    [].forEach.call(s.querySelectorAll('.card>.row,.card>.tools,.card>.sites,.card>.about'),function(r){
+      var y=whole||plain(r.textContent).indexOf(q)>=0;r.classList.toggle('miss',!y);r.style.display=y?'':'none';if(y)hit=true});
+    s.classList.toggle('hide',!hit);any=any||hit});
+  $('nothing').classList.toggle('hide',any);$('nothing').textContent=any?'':'Nie ma ustawienia pasującego do „'+$('find').value.trim()+'”.';
+  if(!q)rows();
 }
-window.addEventListener('scroll',spy,{passive:true});window.addEventListener('resize',spy);
+$('find').addEventListener('input',function(){filter();scrollTo(0,0)});
+$('find').addEventListener('keydown',function(e){if(e.key==='Escape'){this.value='';filter()}});
 
-/* Karty motywów i tapet */
-var WALLBG={
- breezy:'linear-gradient(168deg,#13857f,#072f3c)',
- niebo:'linear-gradient(172deg,#57b8f2,#a9ddff 46%,#eaf7ff)',
- jasny:'linear-gradient(172deg,#ffffff,#d3e0f5)',
- szklo:'linear-gradient(155deg,#0b3d66,#0f6f96 48%,#0f8a7c)',
- zmierzch:'linear-gradient(172deg,#0d1030,#1a1745 40%,#3a2250)',
- las:'linear-gradient(172deg,#04140e,#0f3a2a 60%,#0b2f3a)',
- grafit:'linear-gradient(172deg,#0b0d11,#1a2230)',
- poranek:'linear-gradient(172deg,#bfe3fb,#ffffff)',
- photo:'repeating-linear-gradient(45deg,#1b4a55 0 10px,#235b68 10px 20px)'
-};
+/* ---- Motywy i tapety ---- */
+var WALLBG={niebo:'linear-gradient(172deg,#57b8f2,#a9ddff 46%,#eaf7ff)',jasny:'linear-gradient(172deg,#ffffff,#dbe5f3)',szklo:'linear-gradient(155deg,#0b3d66,#0f6f96 48%,#0f8a7c)',
+ zmierzch:'linear-gradient(172deg,#0d1030,#1a1745 40%,#3a2250)',las:'linear-gradient(172deg,#04140e,#0f3a2a 60%,#0b2f3a)',grafit:'linear-gradient(172deg,#0f1115,#1f2733)',poranek:'linear-gradient(172deg,#bfe3fb,#ffffff)',photo:'repeating-linear-gradient(45deg,#6d8a8c 0 10px,#7d9a9c 10px 20px)'};
 var WALLS=[['auto','Zgodna z motywem'],['breezy','Breezy'],['niebo','Niebo'],['zmierzch','Zmierzch'],['las','Las'],['grafit','Grafit'],['poranek','Poranek'],['photo','Własne zdjęcie']];
-function pick(parent,items,current,onPick){
-  parent.innerHTML='';
-  items.forEach(function(it){
-    var b=document.createElement('button');b.type='button';b.className='pick'+(it.id===current?' on':'');
-    b.innerHTML='<div class="pv '+(it.cls||'')+'"></div><div class="nm"></div>';
-    b.querySelector('.nm').textContent=it.name;
-    var pv=b.querySelector('.pv');
-    if(it.html)pv.innerHTML=it.html;else pv.style.background=it.bg;
-    b.addEventListener('click',function(){onPick(it.id)});
-    parent.appendChild(b);
-  });
+var ABOUT={Systemowy:'Taki jak Windows',Jasny:'Czysty i przejrzysty',Ciemny:'Spokojny grafit',Breezy:'Szary turkus i światło',Wietrzny:'Błękit nieba','Szkło':'Przezroczyste paski'};
+function mini(t){var f=document.createDocumentFragment();
+  function part(c,bg){var i=el('span',c);i.style.background=bg;f.appendChild(i)}
+  part('bar',t.bar);part('tab',t.tab);part('ad',t.pill);return f}
+function pick(box,items,current,onPick){
+  box.textContent='';
+  items.forEach(function(it){var b=el('button','pick'+(it.id===current?' on':''));b.type='button';b.setAttribute('role','radio');b.setAttribute('aria-checked',it.id===current);
+    var pv=el('span','pv');pv.style.background=it.bg;if(it.mini)pv.appendChild(mini(it.mini));
+    if(it.half){var h=el('span','half');h.style.background=it.half.page;h.appendChild(mini(it.half));pv.appendChild(h)}
+    b.appendChild(pv);b.appendChild(el('span','nm',it.name));if(it.note)b.appendChild(el('small','',it.note));
+    b.onclick=function(){onPick(it.id)};box.appendChild(b)});
 }
 
-function fill(sel,items,value){
-  sel.innerHTML='';
-  items.forEach(function(it){var o=document.createElement('option');o.value=it.v;o.textContent=it.n;sel.appendChild(o)});
-  sel.value=value;
-}
+function fill(sel,items,value){sel.textContent='';items.forEach(function(it){var o=el('option','',it.n);o.value=it.v;sel.appendChild(o)});sel.value=value}
+function applyPalette(p){if(!p)return;Object.keys(p).forEach(function(k){if(k==='scheme')root.style.colorScheme=p[k];else root.style.setProperty(k,p[k])})}
 
-function applyPalette(p){
-  if(!p)return;
-  var st=document.documentElement.style;
-  Object.keys(p).forEach(function(k){if(k==='scheme')st.colorScheme=p[k];else st.setProperty(k,p[k])});
-}
+/* ---- Wybory z przesuwanym zaznaczeniem ---- */
+all('.seg',function(s){s.insertBefore(el('i'),s.firstChild);
+  s.addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;var k=s.getAttribute('data-k'),v=b.getAttribute('data-v');S[k]=k==='TabTopGap'?parseInt(v,10):v;segs();set(k,S[k])})});
+function segs(){all('.seg',function(s){var v=String(S[s.getAttribute('data-k')]),on=null;
+  [].forEach.call(s.querySelectorAll('button'),function(b){var y=b.getAttribute('data-v')===v;b.classList.toggle('on',y);b.setAttribute('aria-pressed',y);if(y)on=b});
+  var i=s.firstElementChild;i.style.width=on?on.offsetWidth+'px':'0';if(on)i.style.transform='translateX('+on.offsetLeft+'px)'})}
+addEventListener('resize',function(){segs();spy()});
+
 function renderUpdate(){
   var u=S.update||{state:'Idle',text:''},b=$('checkUpdate'),t=$('updText'),pg=$('updPg');
-  var busy=u.state==='Checking'||u.state==='Downloading'||u.state==='Installing';
-  b.disabled=busy;
+  b.disabled=u.state==='Checking'||u.state==='Downloading'||u.state==='Installing';
   b.textContent=u.state==='Available'?(u.canInstall?'Pobierz i zainstaluj':'Otwórz stronę wydania'):u.state==='Checking'?'Sprawdzam…':u.state==='Downloading'?'Pobieram…':u.state==='Installing'?'Instaluję…':'Sprawdź aktualizacje';
-  t.textContent=u.text||'';
-  t.className='st'+(u.state==='UpToDate'||u.state==='Available'?' ok':u.state==='Error'?' bad':'');
-  pg.style.display=u.state==='Downloading'?'block':'none';
-  pg.firstChild.style.width=Math.round((u.progress||0)*100)+'%';
+  t.textContent=u.text||'';t.className='st'+(u.state==='UpToDate'||u.state==='Available'?' ok':u.state==='Error'?' bad':'');
+  pg.style.display=u.state==='Downloading'?'block':'none';pg.firstChild.style.width=Math.round((u.progress||0)*100)+'%';
 }
+var TRK={off:'Wyłączona: strony mogą śledzić Cię między witrynami.',basic:'Blokuje tylko znane szkodliwe trackery.',balanced:'Blokuje trackery stron, których nie odwiedzasz. Strony działają normalnie.',strict:'Blokuje większość trackerów. Niektóre strony mogą działać gorzej.'};
+var START={start:'Pusta karta Breezy. Przypięte karty wracają zawsze.','continue':'Wracają karty z ostatniego razu, a strony pamiętają sesję.',page:'Otworzy się adres wpisany niżej.'};
+function rows(){$('startupPageRow').style.display=S.StartupMode==='page'?'':'none';$('customRow').style.display=S.SearchEngine===S.customEngine?'':'none'}
 function render(){
   applyPalette(S.palette);
-  document.documentElement.style.setProperty('--accent',S.AccentColor||S.themeAccent);
-  document.documentElement.style.setProperty('--on',S.onAccent);
+  root.setAttribute('data-breeze',S.themeWallpaper==='breezy'?'on':'off');root.setAttribute('data-dark',S.dark?'on':'off');root.setAttribute('data-fx',S.motionOn?'on':'off');
   renderUpdate();
-  document.documentElement.setAttribute('data-breeze',S.themeWallpaper==='breezy'?'on':'off');
-  document.documentElement.setAttribute('data-dark',S.dark?'on':'off');
-  WALLBG.breezy=S.dark?'linear-gradient(168deg,#13857f,#0a4f5c 68%,#072f3c)':'linear-gradient(168deg,#e4fbf7,#8fdcd8 70%,#74c9d2)';
-  pick($('themes'),S.themes.map(function(t){return{id:t.name,name:t.name,cls:'th',
-    html:'<i style="background:'+t.bar+'"></i><i style="background:'+t.page+'"><i style="display:block;height:5px;width:60%;margin:8px;border-radius:4px;background:'+t.accent+'"></i></i>'}}),S.Theme,function(id){set('Theme',id)});
-  pick($('walls'),WALLS.map(function(w){return{id:w[0],name:w[1],bg:w[0]==='auto'?WALLBG[S.themeWallpaper]:WALLBG[w[0]]}}),S.Wallpaper,function(id){
-    if(id==='photo'&&!S.hasPhoto){post({t:'action',a:'pickPhoto'});return}
-    set('Wallpaper',id)});
-  $('photoInfo').textContent=S.hasPhoto?'Zapisane zdjęcie jest gotowe do użycia.':'';
-  document.querySelectorAll('input[type=checkbox][data-k]').forEach(function(c){c.checked=!!S[c.getAttribute('data-k')]});
-  document.querySelectorAll('.seg[data-k]').forEach(function(seg){
-    var k=seg.getAttribute('data-k');
-    [].forEach.call(seg.querySelectorAll('button'),function(b){b.classList.toggle('on',b.getAttribute('data-v')===String(S[k]))});
-  });
-  document.querySelectorAll('input[type=text][data-k]').forEach(function(i){if(document.activeElement!==i)i.value=S[i.getAttribute('data-k')]||''});
+  WALLBG.breezy=S.breezyWall;
+  function T(n){return S.themes.find(function(t){return t.name===n})}
+  pick($('themes'),S.themes.map(function(t){var sys=t.name==='Systemowy',m=sys?T('Jasny'):t;return{id:t.name,name:t.name,note:ABOUT[t.name],bg:m.page,mini:m,half:sys?T('Ciemny'):null}}),S.Theme,function(id){S.Theme=id;set('Theme',id)});
+  pick($('walls'),WALLS.map(function(w){return{id:w[0],name:w[1],bg:w[0]==='auto'?WALLBG[S.themeWallpaper]:WALLBG[w[0]]}}),S.Wallpaper,function(id){if(id==='photo'&&!S.hasPhoto){action('pickPhoto');return}set('Wallpaper',id)});
+  $('photoInfo').textContent=S.hasPhoto?'Twoje zdjęcie jest zapisane.':'JPG, PNG, WEBP lub BMP do 30 MB.';
+  all('input[type=checkbox][data-k]',function(c){c.checked=!!S[c.getAttribute('data-k')]});
+  all('input[type=text][data-k]',function(i){if(document.activeElement!==i)i.value=S[i.getAttribute('data-k')]||''});
   fill($('engine'),S.engines.map(function(e){return{v:e,n:e}}),S.SearchEngine);
   fill($('lang'),S.languages.map(function(l){return{v:l.code,n:l.name}}),S.TranslateTo);
-  $('customUrl').disabled=S.SearchEngine!==S.customEngine;
-  $('startupPageRow').style.display=S.StartupMode==='page'?'':'none';
-  document.documentElement.setAttribute('data-fx',S.Animations===false?'off':'on');
-  $('accent').value=S.AccentColor||S.themeAccent;
-  $('folder').value=S.DownloadFolder||S.defaultDownloads;
-  $('profile').textContent=S.profile;
-  $('dataPath').textContent=S.dataPath;
-  document.querySelectorAll('.err').forEach(function(e){e.textContent=''});
-  if(S.error){var e=document.querySelector('.err[data-err="'+S.error.k+'"]');if(e)e.textContent=S.error.msg}
-  spy();
+  $('accent').value=S.AccentColor||S.themeAccent;$('folder').value=S.DownloadFolder||S.defaultDownloads;
+  $('profile').textContent=S.profile;$('dataPath').textContent=S.dataPath;
+  $('trk').textContent=TRK[S.Tracking]||'';$('startInfo').textContent=START[S.StartupMode]||'';
+  $('motionInfo').textContent=S.Motion==='auto'?(S.systemReduced?'Windows ma wyłączone animacje, więc Breezy też ich nie pokazuje.':'Windows ma włączone animacje, więc Breezy porusza się płynnie.'):S.Motion==='full'?'Płynne animacje niezależnie od Windows.':'Zmiany pojawiają się od razu, bez animacji.';
+  $('sugInfo').textContent=S.suggestOk?'Wpisywany tekst trafia do: '+S.engineLabel+'. W oknie prywatnym nigdy.':'Ta wyszukiwarka nie podpowiada fraz. Historia i zakładki podpowiadają się zawsze.';
+  $('cookieInfo').textContent=S.KeepCookies?'Zostajesz zalogowany po ponownym uruchomieniu.':'Ciasteczka i dane stron znikają przy każdym zamknięciu programu.';
+  all('.err',function(e){e.textContent=''});if(S.error){var e=document.querySelector('.err[data-err="'+S.error.k+'"]');if(e)e.textContent=S.error.msg}
+  segs();if($('find').value.trim())filter();else rows();
 }
 
-var savedTimer=0;
-function flash(){var el=$('saved');el.classList.add('show');clearTimeout(savedTimer);savedTimer=setTimeout(function(){el.classList.remove('show')},1100)}
+var savedTimer=0;function flash(){$('saved').classList.add('show');clearTimeout(savedTimer);savedTimer=setTimeout(function(){$('saved').classList.remove('show')},1300)}
 
-/* Zdarzenia pól */
-document.querySelectorAll('input[type=checkbox][data-k]').forEach(function(c){
-  c.addEventListener('change',function(){set(c.getAttribute('data-k'),c.checked)})});
-document.querySelectorAll('.seg[data-k]').forEach(function(seg){
-  seg.addEventListener('click',function(e){
-    var b=e.target.closest('button');if(!b)return;
-    var v=b.getAttribute('data-v'),k=seg.getAttribute('data-k');
-    set(k,k==='TabTopGap'?parseInt(v,10):v)})});
-document.querySelectorAll('input[type=text][data-k]').forEach(function(i){
-  i.addEventListener('change',function(){set(i.getAttribute('data-k'),i.value.trim())});
-  i.addEventListener('keydown',function(e){if(e.key==='Enter')i.blur()})});
-$('engine').addEventListener('change',function(){set('SearchEngine',this.value)});
-$('lang').addEventListener('change',function(){set('TranslateTo',this.value)});
-var accentTimer=0;
-$('accent').addEventListener('input',function(){var v=this.value;clearTimeout(accentTimer);accentTimer=setTimeout(function(){set('AccentColor',v)},160)});
-$('accentReset').addEventListener('click',function(){set('AccentColor','')});
-$('restoreTiles').addEventListener('click',function(){post({t:'action',a:'restoreTiles'})});
-$('pickPhoto').addEventListener('click',function(){post({t:'action',a:'pickPhoto'})});
-$('pickFolder').addEventListener('click',function(){post({t:'action',a:'pickFolder'})});
-$('newProfile').addEventListener('click',function(){post({t:'action',a:'newProfile'})});
-$('manageCookies').addEventListener('click',function(){post({t:'action',a:'manageCookies'})});
-$('clearData').addEventListener('click',function(){post({t:'action',a:'clearData'})});
-$('openData').addEventListener('click',function(){post({t:'action',a:'openData'})});
-$('openLogs').addEventListener('click',function(){post({t:'action',a:'openLogs'})});
-$('checkUpdate').addEventListener('click',function(){
-  post({t:'action',a:(S.update&&S.update.state==='Available')?'installUpdate':'checkUpdate'})});
+/* ---- Zdarzenia pól ---- */
+all('input[type=checkbox][data-k]',function(c){c.addEventListener('change',function(){set(c.getAttribute('data-k'),c.checked)})});
+all('input[type=text][data-k]',function(i){i.addEventListener('change',function(){set(i.getAttribute('data-k'),i.value.trim())});i.addEventListener('keydown',function(e){if(e.key==='Enter')i.blur()})});
+$('engine').onchange=function(){set('SearchEngine',this.value)};$('lang').onchange=function(){set('TranslateTo',this.value)};
+var accentTimer=0;$('accent').oninput=function(){var v=this.value;clearTimeout(accentTimer);accentTimer=setTimeout(function(){set('AccentColor',v)},180)};
+$('accentReset').onclick=function(){set('AccentColor','')};
+['pickPhoto','pickFolder','newProfile','clearData','openData','openLogs','openWelcome'].forEach(function(id){$(id).onclick=function(){action(id)}});
+$('checkUpdate').onclick=function(){action(S.update&&S.update.state==='Available'?'installUpdate':'checkUpdate')};
+/* Nieodwracalne polecenia: pierwsze kliknięcie pyta, drugie wykonuje */
+function armed(b,run){var text=b.textContent,t=0;function off(){b.classList.remove('armed');b.textContent=text;t=0}
+  b.onclick=function(){if(!t){b.classList.add('armed');b.textContent=b.getAttribute('data-arm');t=setTimeout(off,4000);return}clearTimeout(t);off();run()}}
+armed($('restoreTiles'),function(){action('restoreTiles')});armed($('reset'),function(){action('reset')});armed($('siteAll'),function(){action('clearSites')});
 
-/* „Przywróć domyślne”: pierwsze kliknięcie prosi o potwierdzenie, drugie wykonuje */
-var armed=0,armTimer=0;
-$('reset').addEventListener('click',function(){
-  var b=this;
-  if(!armed){armed=1;b.classList.add('armed');b.textContent='Na pewno? Kliknij jeszcze raz';
-    armTimer=setTimeout(function(){armed=0;b.classList.remove('armed');b.textContent='Przywróć domyślne'},4000);return}
-  clearTimeout(armTimer);armed=0;b.classList.remove('armed');b.textContent='Przywróć domyślne';
-  post({t:'action',a:'reset'});
-});
+/* ---- Witryny z danymi ---- */
+var sites=null,HUES=['#6d8fa6','#5f9c8f','#a3806a','#8a7fa8','#7a9a6a','#a87a88','#5f93a8','#98905e'];
+function count(n,a,b,c){var d=n%10,h=n%100;return n+' '+(n===1?a:d>=2&&d<=4&&(h<12||h>14)?b:c)}
+function drawSites(){
+  var box=$('sites'),q=$('siteFind').value.trim().toLowerCase();box.textContent='';if(!sites)return;
+  var total=0;sites.forEach(function(s){total+=s.c});
+  $('siteSum').textContent=sites.length?count(sites.length,'witryna','witryny','witryn')+', '+count(total,'ciasteczko','ciasteczka','ciasteczek')+' w tym profilu.':'Żadna strona nie zapisała jeszcze danych w tym profilu.';
+  $('siteAll').disabled=!sites.length;
+  var shown=sites.filter(function(s){return s.s.indexOf(q)>=0});
+  if(sites.length&&!shown.length)box.appendChild(el('div','none','Nie ma witryny pasującej do „'+q+'”.'));
+  shown.forEach(function(s){
+    var r=el('div','site'),ic=el('div','ic',s.s.charAt(0).toUpperCase()),h=0;for(var i=0;i<s.s.length;i++)h=(h*31+s.s.charCodeAt(i))>>>0;ic.style.background=HUES[h%HUES.length];
+    if(s.i){var g=new Image();g.alt='';g.onload=function(){ic.textContent='';ic.style.background='transparent';ic.appendChild(g)};g.src=s.i}
+    var m=el('div');m.style.minWidth=0;m.appendChild(el('b','',s.s));m.appendChild(el('span','n',s.c?count(s.c,'ciasteczko','ciasteczka','ciasteczek'):'bez ciasteczek'));
+    if(s.p.length){var ps=el('div');s.p.forEach(function(p){var c=el('span','perm'+(p.a?'':' no'),p.n+': '+(p.a?'dozwolone':'zablokowane')),x=el('button');x.type='button';x.title='Zapomnij, strona zapyta ponownie';x.setAttribute('aria-label',x.title+' ('+p.n+')');x.appendChild(svg('M6 6l12 12|M18 6L6 18'));
+      x.onclick=function(){c.remove();post({t:'forgetPermission',o:p.o,k:p.k})};c.appendChild(x);ps.appendChild(c)});m.appendChild(ps)}
+    var d=el('button','b small',s.c?'Usuń dane':'Wyczyść');d.type='button';d.onclick=function(){r.classList.add('gone');post({t:'clearSite',s:s.s});setTimeout(function(){sites=sites.filter(function(x){return x!==s});drawSites()},root.getAttribute('data-fx')==='off'?0:380)};
+    r.appendChild(ic);r.appendChild(m);r.appendChild(d);box.appendChild(r)});
+}
+$('siteFind').oninput=drawSites;$('siteRefresh').onclick=function(){action('loadSites')};
 
-/* Odpowiedź programu: pełny, aktualny stan ustawień */
+[['Nowa karta','Ctrl T'],['Zamknij kartę','Ctrl W'],['Przywróć zamkniętą','Ctrl Shift T'],['Karta od 1 do 8','Ctrl 1–8'],['Ostatnia karta','Ctrl 9'],['Następna karta','Ctrl Tab'],['Wszystkie karty','Ctrl Shift A'],['Przesuń kartę','Ctrl Shift PgUp'],['Pasek adresu','Ctrl L'],['Dodaj zakładkę','Ctrl D'],['Historia','Ctrl H'],['Pobrane','Ctrl J'],['Okno prywatne','Ctrl Shift N'],['Wyczyść dane','Ctrl Shift Del'],['Powiększenie','Ctrl + i −'],['Pełny ekran','F11']]
+  .forEach(function(k){var d=el('div','',k[0]);d.appendChild(el('kbd','',k[1]));$('keys').appendChild(d)});
+
+/* ---- Odpowiedzi programu ---- */
 try{window.chrome.webview.addEventListener('message',function(e){
-  var m=e.data;if(typeof m==='string'){try{m=JSON.parse(m)}catch(x){return}}
-  if(m&&m.t==='state'){var upd=m.s.update;var same=JSON.stringify(Object.assign({},m.s,{update:0}))===JSON.stringify(Object.assign({},S,{update:0}));S=m.s;render();if(!same)flash()}
+  var m=e.data;if(!m||typeof m!=='object')return;
+  if(m.t==='state'){
+    var key=function(s){return JSON.stringify(Object.assign({},s,{update:0}))},look=function(s){return JSON.stringify([s.palette,s.themeWallpaper])};
+    var same=key(m.s)===last,soft=look(m.s)!==lastLook;S=m.s;last=key(S);lastLook=look(S);
+    if(soft&&S.motionOn&&!document.hidden&&document.startViewTransition)document.startViewTransition(render);else render();
+    if(!same)flash()}
+  else if(m.t==='sites'){sites=m.list;drawSites()}
+  else if(m.t==='goto')goTo(m.id)
 })}catch(e){}
-
-render();
+var last=JSON.stringify(Object.assign({},S,{update:0})),lastLook=JSON.stringify([S.palette,S.themeWallpaper]);
+root.setAttribute('data-fx','off');render();drawSites();mark(0);
+requestAnimationFrame(function(){requestAnimationFrame(function(){root.setAttribute('data-fx',S.motionOn?'on':'off')})});
+if(document.fonts&&document.fonts.ready)document.fonts.ready.then(segs);
+action('loadSites');
 })();
 </script>
 </body>

@@ -140,6 +140,39 @@ internal static class MenuGuard
     public static void SetKey(string key) => _lastKey = key;
 }
 
+/// <summary>Podpowiedź (dymek) w kolorach motywu, z czcionką programu.</summary>
+internal sealed class BreezyTip : ToolTip
+{
+    public Theme Theme { get; set; } = Theme.Light;
+
+    public BreezyTip()
+    {
+        OwnerDraw = true;
+        InitialDelay = 550;
+        ReshowDelay = 150;
+        AutoPopDelay = 8000;
+        Popup += (_, e) =>
+        {
+            var text = e.AssociatedControl == null ? "" : GetToolTip(e.AssociatedControl);
+            if (string.IsNullOrEmpty(text))
+            {
+                e.Cancel = true;
+                return;
+            }
+            var sc = (e.AssociatedControl?.DeviceDpi ?? 96) / 96f;
+            var size = TextRenderer.MeasureText(text, UiFonts.Small);
+            e.ToolTipSize = new Size(Math.Min(size.Width, (int)(420 * sc)) + (int)(20 * sc), size.Height + (int)(12 * sc));
+        };
+        Draw += (_, e) =>
+        {
+            using (var back = new SolidBrush(Theme.Menu)) e.Graphics.FillRectangle(back, e.Bounds);
+            using (var edge = new Pen(Theme.Separator)) e.Graphics.DrawRectangle(edge, 0, 0, e.Bounds.Width - 1, e.Bounds.Height - 1);
+            TextRenderer.DrawText(e.Graphics, e.ToolTipText, UiFonts.For(e.ToolTipText, UiFonts.Small), Rectangle.Inflate(e.Bounds, -8, -2), Theme.Text,
+                TextFormatFlags.VerticalCenter | TextFormatFlags.Left | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
+        };
+    }
+}
+
 /// <summary>Płynne podświetlanie pozycji menu: kolor tła pozycji narasta i znika w ok. 120 ms zamiast przeskakiwać.</summary>
 internal sealed class MenuHighlight : IAnimated
 {

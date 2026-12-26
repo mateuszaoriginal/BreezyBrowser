@@ -4,28 +4,32 @@ Prosta przeglądarka na laptopa z Windows, oparta na silniku **Chromium** (Micro
 
 ![Breezy Browser](logo.png)
 
-Wersje 1.1.x dotyczą głównie wyglądu: strony startowej, pasków i ustawień. **1.1.3** poprawia przeciąganie kart i zamykanie menu, usuwa białe błyski i „przekreślone kółko” na nowej karcie, pobiera ikony stron dla zakładek i kafelków, dodaje panel profilu, jaśniejszy szary motyw Breezy, wybór kształtu kart, animacje, selektor wyszukiwarki na stronie startowej, rozmyte kule światła w tle, nową czcionkę nagłówka i czytelne Ustawienia w każdym motywie (także w Szkle).
+**1.1.6** to duża aktualizacja całego interfejsu: ekran powitalny, szaroturkusowy motyw Breezy, motyw systemowy jako domyślny, nowy pasek kart, podpowiedzi podczas pisania, nowa karta z trzema widokami kafelków, uporządkowane menu i Ustawienia oraz prawdziwe zarządzanie ciasteczkami i danymi witryn.
 
 ## Co potrafi
 
-- karty na samej górze okna (zaokrąglone, z płynnymi animacjami, przeciąganie kart, przyciski okna po prawej) i pasek adresu z ikoną bezpieczeństwa oraz przyciskiem wyszukiwania; Enter: adres (np. `wp.pl`, `https://...`) otwiera stronę, zwykły tekst jest szukany w wybranej wyszukiwarce,
-- pasek zakładek (można go wyłączyć): ikony stron, foldery i „Inne zakładki”, przeciąganie w celu zmiany kolejności, upuszczanie adresu ze strony na pasek, menu prawego przycisku,
-- historia, własne okno „Pobrane”, blokowanie reklam i trackerów, menu „⋯” i menu prawego przycisku w stylu Breezy,
-- motywy: Breezy (domyślny, turkusowy), Wietrzny, Jasny, Ciemny, Systemowy i Szkło. Każdy ma własną tapetę, a w Ustawieniach tapetę można wybrać osobno („Zgodna z motywem” to pierwszy kafelek),
-- strona startowa (`start.html`): tapeta z łukiem i delikatnym ruchem wiatru (można wyłączyć), duży pasek wyszukiwania, zegar, kafelki skrótów (dodawanie „+”, prawy przycisk: edytuj/usuń), pogoda i kalendarz,
-- profile (osobne zakładki, historia, hasła i ciasteczka), tłumaczenie stron, PDF-y w wbudowanej przeglądarce,
-- dziennik błędów: zamiast okna z wyjątkiem pojawia się mała informacja, a szczegóły trafiają do `%AppData%\BreezyBrowser\Logs`,
-- sprawdzanie aktualizacji (Ustawienia i „O programie”).
+- **Karty** na samej górze okna: przeciąganie, przypinanie, wyciszanie, powielanie, przywracanie na dawne miejsce. Przy wielu kartach pasek się przewija (kółko myszy), a strzałka pokazuje listę wszystkich. Po zamknięciu krzyżykiem następny krzyżyk trafia pod kursor.
+- **Pasek adresu**: czytelny adres, linia postępu, podpowiedzi z otwartych kart, zakładek, historii i wyszukiwarki. Kłódka pokazuje ciasteczka i zgody strony.
+- **Nowa karta**: zegar, wyszukiwanie z podpowiedziami, własne kafelki (dodawanie, edycja, przeciąganie), najczęściej odwiedzane, zakładki, pogoda i kalendarz.
+- **Motywy**: Systemowy (domyślny), Jasny, Ciemny, Breezy, a dodatkowo Wietrzny i Szkło. Zmiana jest płynna i obejmuje całe okno.
+- **Ekran powitalny** przy pierwszym uruchomieniu; później w Ustawieniach → O Breezy Browser.
+- Pasek zakładek z folderami, historia, własne okno „Pobrane”, blokowanie reklam, okno prywatne, profile, tłumaczenie stron, PDF-y.
+- Czytelne ekrany błędów (brak internetu, zły adres, awaria karty). Gdy internet wróci, strona otwiera się sama.
+- Dziennik błędów w `%AppData%\BreezyBrowser\Logs` i sprawdzanie aktualizacji.
+
+## Ciasteczka i prywatność
+
+Wszystko działa w silniku WebView2, na prawdziwych danych profilu:
+
+- **Pamiętaj logowania** włączone: silnik przechowuje ciasteczka między uruchomieniami. Wyłączone: ciasteczka i dane stron są usuwane przy zamykaniu programu (i dla pewności przy starcie).
+- **Poprzednie karty** po uruchomieniu: wracają też ciasteczka sesyjne. Są zapisane w `session.bin`, zaszyfrowane przez Windows (DPAPI) dla Twojego konta.
+- **Ciasteczka i dane witryn** w Ustawieniach: lista witryn, usuwanie danych jednej lub wszystkich, cofanie zgód (kamera, lokalizacja, powiadomienia…). Ciasteczka obejmują całą witrynę, a pozostałe dane (localStorage, IndexedDB) – jej adres główny i adresy, które zapisały ciasteczka.
+- **Ochrona przed śledzeniem** ustawia poziom wbudowany w silnik.
+- **Podpowiedzi z wyszukiwarki** wysyłają wpisywany tekst do wybranej wyszukiwarki. Można je wyłączyć; w oknie prywatnym nie działają nigdy.
 
 ## Ustawienia (Ctrl+,)
 
-Ustawienia otwierają się w nowej karcie „Ustawienia”. To jedna długa strona z listą działów po lewej, w kolorach bieżącego motywu. Zmiany zapisują się i działają od razu, a przycisk „Przywróć domyślne” cofa wszystko. Plik `settings.html` jest wkompilowany w program.
-
-- **Wygląd:** motyw, tapeta (Zgodna z motywem, Breezy, Niebo, Zmierzch, Las, Grafit, Poranek albo własne zdjęcie), animowane tło, animacje programu (włącz/wyłącz), kolor akcentu, zaokrąglenie rogów.
-- **Start:** zachowanie przy uruchomieniu (strona startowa, poprzednie karty albo wybrana strona), pokaż/ukryj pole wyszukiwania i kafelki (przeciąganie zmienia kolejność, „Przywróć domyślne”), strona startowa, miasto do pogody, format zegara.
-- **Wyszukiwanie:** Google (domyślnie), Bing, DuckDuckGo, Brave, Ecosia, Startpage, Qwant, Yahoo albo własny adres z `{query}`. Wyszukiwarkę zmienisz też na stronie startowej, obok lupy.
-- **Karty i pasek:** kształt kart, odstęp paska kart od góry, pasek zakładek, położenie przycisku profilu.
-- **Ogólne:** blokada reklam, język tłumaczenia, folder pobierania, profil, czyszczenie danych, aktualizacje, dziennik błędów.
+Jedna strona z listą działów i wyszukiwarką ustawień: Motywy, Wygląd, Nowa karta, Karty, Interfejs, Wyszukiwanie, Zachowanie przeglądarki, Prywatność, Ciasteczka i dane witryn, O Breezy Browser. Zmiany zapisują się i działają od razu. **Ruch w programie** można ustawić jak w Windows, pełny albo ograniczony.
 
 ## Jak zbudować przez GitHub
 
@@ -38,7 +42,7 @@ Ustawienia otwierają się w nowej karcie „Ustawienia”. To jedna długa stro
 
 ### Wydanie i aktualizacje w programie
 
-Przycisk „Sprawdź aktualizacje” szuka najnowszego **wydania (Release)** na GitHubie i pobiera z niego plik `BreezyBrowser-Setup-x.y.z.exe`. Wydanie powstaje, gdy wypchniesz tag zaczynający się od `v`, np. `v1.1.3` (GitHub → Releases → Draft a new release → Create new tag). Instalator aktualizuje tylko wersję zainstalowaną z instalatora; wersja przenośna otwiera stronę wydania.
+Przycisk „Sprawdź aktualizacje” szuka najnowszego **wydania (Release)** na GitHubie i pobiera z niego plik `BreezyBrowser-Setup-x.y.z.exe`. Wydanie powstaje, gdy wypchniesz tag zaczynający się od `v`, np. `v1.1.6` (GitHub → Releases → Draft a new release → Create new tag). Instalator aktualizuje tylko wersję zainstalowaną z instalatora; wersja przenośna otwiera stronę wydania.
 
 ## Czcionka
 
@@ -54,13 +58,14 @@ dotnet run --project WindBrowser.csproj
 
 ## Skróty
 
-`Ctrl+T` nowa karta · `Ctrl+W` zamknij · `Ctrl+Tab` następna · `Ctrl+L` adres · `Ctrl+D` zakładka · `Ctrl+H` historia ·
-`Ctrl+J` pobrane · `Ctrl+O` otwórz plik · `Ctrl+,` ustawienia · `F11` pełny ekran · `F12` narzędzia deweloperskie
+`Ctrl+T` nowa karta · `Ctrl+W` zamknij · `Ctrl+Shift+T` przywróć zamkniętą · `Ctrl+1–8` karta po kolei · `Ctrl+9` ostatnia · `Ctrl+Tab` następna ·
+`Ctrl+Shift+A` lista kart · `Ctrl+Shift+PgUp/PgDn` przesuń kartę · `Ctrl+L` adres · `Ctrl+D` zakładka · `Ctrl+Shift+B` pasek zakładek · `Ctrl+H` historia ·
+`Ctrl+J` pobrane · `Ctrl+Shift+Del` wyczyść dane · `Ctrl+Shift+N` okno prywatne · `Ctrl+O` otwórz plik · `Ctrl+,` ustawienia · `F11` pełny ekran · `F12` narzędzia deweloperskie
 
 ## Gdzie są dane
 
-Dane leżą w `%AppData%\BreezyBrowser`, a każdy profil w osobnym folderze `Profiles\<nazwa>` (tam jest też `settings.json`, `bookmarks` i `tiles.json`). Poza profilami: `Icons` (zapamiętane ikony stron) i `Logs` (dziennik błędów). Przy pierwszym uruchomieniu wersji 1.1.x dane z `%AppData%\WindBrowser` (wersja 1.0.x) są kopiowane do nowego folderu; stary folder zostaje bez zmian jako kopia zapasowa.
+Dane leżą w `%AppData%\BreezyBrowser`, a każdy profil w osobnym folderze `Profiles\<nazwa>` (tam są `settings.json`, `bookmarks.json`, `history.json`, `tiles.json`, `session.json` i `session.bin`). Poza profilami: `Icons` (zapamiętane ikony stron) i `Logs` (dziennik błędów). Przy pierwszym uruchomieniu wersji 1.1.x dane z `%AppData%\WindBrowser` (wersja 1.0.x) są kopiowane do nowego folderu; stary folder zostaje bez zmian jako kopia zapasowa.
 
-Nazwy plików projektu (`WindBrowser.csproj`, `WindBrowser.iss`, przestrzeń nazw `WindBrowser`) zostały celowo bez zmian. Pliki `start.html` i `settings.html` są wkompilowane w program.
+Nazwy plików projektu (`WindBrowser.csproj`, `WindBrowser.iss`, przestrzeń nazw `WindBrowser`) zostały celowo bez zmian. Pliki `start.html`, `settings.html`, `welcome.html` i `sky.html` (wspólne tło) są wkompilowane w program.
 
 Instalator usuwa przy okazji stare skróty „Wind Browser” z pulpitu i menu Start. Instalacja jest zawsze per użytkownik (bez uprawnień administratora), dzięki czemu aktualizacja nadpisuje poprzednią wersję zamiast tworzyć drugą.

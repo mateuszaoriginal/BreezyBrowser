@@ -1,6 +1,4 @@
 using System.Globalization;
-using System.Reflection;
-using System.Text;
 using System.Text.Json;
 
 namespace WindBrowser;
@@ -19,31 +17,6 @@ internal static class SettingsPage
         new("fr", "francuski"), new("it", "włoski"), new("uk", "ukraiński"), new("cs", "czeski"), new("ru", "rosyjski"),
     };
 
-    private static string? _template;
-
-    private const string MissingTemplate =
-        "<!doctype html><meta charset=\"utf-8\"><title>Ustawienia</title>" +
-        "<body style=\"font-family:Segoe UI;padding:40px;background:#07101f;color:#e8eefa\">Brak pliku settings.html w programie.</body>";
-
-    private static string LoadTemplate()
-    {
-        if (_template != null) return _template;
-        try
-        {
-            using var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("settings.html");
-            if (stream != null)
-            {
-                using var reader = new StreamReader(stream, Encoding.UTF8);
-                return _template = reader.ReadToEnd();
-            }
-        }
-        catch
-        {
-            // poniżej awaryjna strona
-        }
-        return _template = MissingTemplate;
-    }
-
     private static string Hex(Color c) => $"#{c.R:X2}{c.G:X2}{c.B:X2}";
 
     private static string OnAccent(Color c)
@@ -61,12 +34,12 @@ internal static class SettingsPage
     /// <summary>Tło strony Ustawień: ta sama tapeta, co na stronie startowej danego motywu.</summary>
     private static string WallGradient(string wall, bool dark) => wall switch
     {
-        "breezy" when dark => "linear-gradient(168deg,#13857f 0%,#0d6a70 34%,#0a4f5c 68%,#072f3c 100%)",
-        "breezy" => "linear-gradient(168deg,#e4fbf7 0%,#b9eee6 36%,#8fdcd8 70%,#74c9d2 100%)",
+        "breezy" when dark => "linear-gradient(166deg,#6e8f90 0%,#526f72 26%,#3c585f 58%,#273e48 100%)",
+        "breezy" => "linear-gradient(166deg,#eef4f3 0%,#d3e1e0 30%,#b5cccc 64%,#9ab8bb 100%)",
         "niebo" => "linear-gradient(172deg,#57b8f2 0%,#a9ddff 46%,#eaf7ff 100%)",
-        "jasny" => "linear-gradient(172deg,#ffffff 0%,#e9f0fb 55%,#d3e0f5 100%)",
+        "jasny" => "linear-gradient(172deg,#ffffff 0%,#eef3fa 55%,#dbe5f3 100%)",
         "szklo" => "linear-gradient(155deg,#0b3d66 0%,#0f6f96 48%,#0f8a7c 100%)",
-        "grafit" => "linear-gradient(172deg,#0b0d11 0%,#12161e 45%,#1a2230 100%)",
+        "grafit" => "linear-gradient(172deg,#0f1115 0%,#161a21 45%,#1f2733 100%)",
         "poranek" => "linear-gradient(172deg,#bfe3fb 0%,#e6f4ff 48%,#ffffff 100%)",
         _ => "linear-gradient(172deg,#22bdb6 0%,#12939e 38%,#0c6e8a 72%,#0a5c7c 100%)",
     };
@@ -95,7 +68,7 @@ internal static class SettingsPage
             text = Theme.Contrast(Color.White, panel) >= Theme.Contrast(near, panel) ? Color.White : near;
         }
         var dim = theme.Flat(theme.TextDim);
-        for (var i = 0; i < 4 && Theme.Contrast(dim, panel) < 3.8; i++) dim = Mix(dim, text, 0.4);
+        for (var i = 0; i < 5 && Theme.Contrast(dim, panel) < 4.6; i++) dim = Mix(dim, text, 0.4);
 
         return new Dictionary<string, string>
         {
@@ -118,7 +91,7 @@ internal static class SettingsPage
             ["--btnhover"] = Rgba(text, 0.14),
             ["--glow1"] = Rgba(accent, 0.16),
             ["--glow2"] = Rgba(accent, 0.08),
-            ["--danger"] = Theme.Contrast(Color.FromArgb(255, 255, 107, 107), panel) >= 3.5 ? "#ff6b6b" : "#c92a2a",
+            ["--danger"] = Theme.Contrast(Color.FromArgb(255, 255, 158, 150), panel) >= 4.5 ? "#ff9e96" : "#a32020",
             ["--shadow"] = dark ? "0 10px 30px rgba(0,0,0,.22)" : "0 10px 30px rgba(20,50,90,.12)",
             ["scheme"] = dark ? "dark" : "light",
         };
@@ -139,6 +112,14 @@ internal static class SettingsPage
             ["Theme"] = Theme.ByName(s.Theme).Name,
             ["Wallpaper"] = s.Wallpaper,
             ["AnimatedBackground"] = s.AnimatedBackground,
+            ["Motion"] = s.Motion,
+            ["motionOn"] = AnimClock.Enabled,
+            ["systemReduced"] = AnimClock.SystemReduced,
+            ["Tracking"] = s.Tracking,
+            ["SearchSuggestions"] = s.SearchSuggestions,
+            ["suggestOk"] = SuggestService.Supports(s.SearchEngine),
+            ["engineLabel"] = s.EngineLabel,
+            ["breezyWall"] = WallGradient("breezy", theme.Dark),
             ["AccentColor"] = s.AccentColor,
             ["CornerRadius"] = s.CornerRadius,
             ["ShowSearchOnStart"] = s.ShowSearchOnStart,
@@ -151,7 +132,6 @@ internal static class SettingsPage
             ["ProfileButtonSide"] = s.ProfileButtonSide,
             ["TabShape"] = s.TabShape,
             ["TabTopGap"] = s.TabTopGap,
-            ["Animations"] = s.Animations,
             ["ShowTiles"] = s.ShowTiles,
             ["StartupMode"] = s.StartupMode,
             ["StartupPage"] = s.StartupPage,
@@ -166,8 +146,9 @@ internal static class SettingsPage
             {
                 name = t.Name,
                 bar = Hex(t.ChromeSolid),
+                tab = Hex(t.Flat(t.TabActive)),
+                pill = Hex(t.Flat(t.Pill)),
                 page = WallGradient(t.Wallpaper, t.Dark),
-                accent = Hex(t.Accent),
             }),
             ["themeAccent"] = Hex(theme.Accent),
             ["themeWallpaper"] = theme.Wallpaper,
@@ -195,7 +176,7 @@ internal static class SettingsPage
         var vars = string.Concat(Palette(theme, EffectiveAccent(settings, theme))
             .Where(kv => kv.Key != "scheme").Select(kv => $"{kv.Key}:{kv.Value};"));
         var scheme = theme.Dark ? "dark" : "light";
-        return LoadTemplate()
+        return Embedded.Text("settings.html", "Ustawienia")
             .Replace("%%FONTFACE%%", UiFonts.CssFontFace())
             .Replace("%%ROOTCSS%%", $":root{{{vars}color-scheme:{scheme}}}")
             .Replace("%%STATE%%", StateJson(settings, theme, update))

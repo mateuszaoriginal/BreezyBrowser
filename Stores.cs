@@ -167,6 +167,53 @@ internal sealed class HistoryStore
         Changed?.Invoke();
     }
 
+    /// <summary>
+    /// Najczęściej odwiedzane strony z ostatnich 60 dni: liczymy wizyty na host (nowsze ważą więcej).
+    /// Tytuł bierzemy ze strony głównej serwisu, a gdy jej nie było w historii – z nazwy hosta.
+    /// </summary>
+    public List<Tile> TopSites(int count, ICollection<string> hidden)
+    {
+        var since = DateTime.Now.AddDays(-60);
+        var sites = new Dictionary<string, (double Score, string Root, string Title)>();
+        foreach (var h in Items)
+        {
+            if (h.Time < since || !Uri.TryCreate(h.Url, UriKind.Absolute, out var u)) continue;
+            if (u.Scheme != "http" && u.Scheme != "https") continue;
+            var host = IconCache.HostOf(h.Url);
+            if (host.Length == 0 || hidden.Contains(host)) continue;
+            sites.TryGetValue(host, out var site);
+            var age = (DateTime.Now - h.Time).TotalDays;
+            var title = u.AbsolutePath.Length <= 1 && u.Query.Length == 0 && !string.IsNullOrWhiteSpace(h.Title) ? h.Title : site.Title ?? "";
+            sites[host] = (site.Score + 1.0 / (1.0 + age / 14.0), u.GetLeftPart(UriPartial.Authority) + "/", title);
+        }
+        return sites.OrderByDescending(s => s.Value.Score).Take(count)
+            .Select(s => new Tile { Title = ShortTitle(s.Value.Title, s.Key), Url = s.Value.Root }).ToList();
+    }
+
+    /// <summary>„YouTube – filmy i muzyka” → „YouTube”; bez tytułu „allegro.pl” → „Allegro”.</summary>
+    private static string ShortTitle(string title, string host)
+    {
+        foreach (var cut in new[] { " – ", " - ", " | ", " — ", ": ", " · " })
+        {
+            var at = title.IndexOf(cut, StringComparison.Ordinal);
+            if (at > 1) title = title[..at];
+        }
+        title = title.Trim();
+        if (title.Length is > 0 and <= 26) return title;
+        var parts = host.Split('.');
+        var name = parts.Length > 2 && parts[^2].Length > 3 ? parts[^2] : parts[0];
+        return name.Length > 0 ? char.ToUpperInvariant(name[0]) + name[1..] : host;
+    }
+
+    /// <summary>Usuwa wpisy nowsze niż podany czas (czyszczenie „z ostatniej godziny” itd.).</summary>
+    public void ClearSince(DateTime since)
+    {
+        Items.RemoveAll(h => h.Time >= since);
+        _dirty = true;
+        Flush();
+        Changed?.Invoke();
+    }
+
     public void UpdateTitle(string url, string? title)
     {
         if (string.IsNullOrWhiteSpace(title)) return;

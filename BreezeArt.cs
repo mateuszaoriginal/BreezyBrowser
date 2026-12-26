@@ -16,7 +16,7 @@ internal static class BreezeArt
     /// <summary>Rysuje wycinek tła dla kontrolki. shiftY = przesunięcie rysunku kontrolki w pionie (przeciągana karta).</summary>
     public static void Draw(Graphics g, Control control, Theme theme, float shiftY = 0f)
     {
-        if (!theme.Breeze) return;
+        if (!theme.Breeze || theme.BreezeStrength < 0.02f) return;
         var form = control.FindForm();
         if (form == null) return;
 
@@ -26,14 +26,23 @@ internal static class BreezeArt
         var scale = control.DeviceDpi / 96f;
         var art = Get(form.ClientSize.Width, (int)(170 * scale), scale, theme);
         if (art == null) return;
-        g.DrawImage(art, new RectangleF(-offset.X, -offset.Y - shiftY, art.Width, art.Height),
-            new RectangleF(0, 0, art.Width, art.Height), GraphicsUnit.Pixel);
+        if (theme.BreezeStrength > 0.98f)
+        {
+            g.DrawImage(art, new RectangleF(-offset.X, -offset.Y - shiftY, art.Width, art.Height),
+                new RectangleF(0, 0, art.Width, art.Height), GraphicsUnit.Pixel);
+            return;
+        }
+        // płynna zmiana motywu: promienie pojawiają się albo gasną razem z kolorami
+        using var fade = new ImageAttributes();
+        fade.SetColorMatrix(new ColorMatrix { Matrix33 = theme.BreezeStrength });
+        g.DrawImage(art, new Rectangle(-offset.X, -offset.Y - (int)shiftY, art.Width, art.Height),
+            0, 0, art.Width, art.Height, GraphicsUnit.Pixel, fade);
     }
 
     private static Bitmap? Get(int width, int height, float scale, Theme theme)
     {
         if (width < 50 || height < 20) return null;
-        var key = (width, height, theme.Dark, theme.Accent.ToArgb());
+        var key = (width, height, theme.ArtDark, theme.ArtAccent.ToArgb());
         if (_art != null && _key == key) return _art;
 
         _art?.Dispose();
@@ -42,15 +51,15 @@ internal static class BreezeArt
         using var g = Graphics.FromImage(_art);
         g.SmoothingMode = SmoothingMode.AntiAlias;
 
-        var light = theme.Dark ? Color.FromArgb(205, 250, 244) : Color.White;
-        var tint = theme.Accent;
+        var light = theme.ArtDark ? Color.FromArgb(214, 236, 234) : Color.White;
+        var tint = theme.ArtAccent;
         // paski mają być spokojne: światło jest tylko lekkim muśnięciem (na jasnym tle biel musi być trochę mocniejsza)
-        var k = theme.Dark ? 0.6f : 1.6f;
+        var k = theme.ArtDark ? 0.62f : 1.6f;
         int A(float a) => (int)Math.Min(255f, a * k);
 
         // plamy światła
         Glow(g, new RectangleF(-140f * scale, -110f * scale, 620f * scale, 230f * scale), Color.FromArgb(A(48), light));
-        Glow(g, new RectangleF(width * 0.42f, -90f * scale, 700f * scale, 200f * scale), Color.FromArgb(theme.Dark ? 20 : 18, tint));
+        Glow(g, new RectangleF(width * 0.42f, -90f * scale, 700f * scale, 200f * scale), Color.FromArgb(theme.ArtDark ? 20 : 18, tint));
         Glow(g, new RectangleF(width - 460f * scale, 20f * scale, 640f * scale, 220f * scale), Color.FromArgb(A(30), light));
 
         // promienie: wychodzą zza lewego górnego rogu i z prawej strony
